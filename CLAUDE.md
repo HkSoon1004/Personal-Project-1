@@ -113,7 +113,7 @@ docker compose up -d
 > ① 프론트엔드 배포(Cloudflare Pages) → ② 페이지 디자인 수정 + 백엔드 API 구성(DB 없이, 저장소는 인터페이스 + 메모리 구현)
 > 순서로 진행하고, DB를 붙일 때 저장소 구현을 JDBC로 바꾼다.
 
-- [ ] 프론트엔드 Cloudflare Pages 배포 (정적 페이지)
+- [x] 프론트엔드 Cloudflare Pages 배포 (정적 페이지, 2026-11-30, https://careerfit-49z.pages.dev)
 - [ ] M0. 기획과 시안 (화면 설계서, Stitch 시안, ERD 확정)
   - [x] 1차 ERD 확정 (2026-11-24, `docs/erd.md`, 결제·정원 처리 규칙은 `docs/db-design.md` 8장)
   - [x] Stitch 시안 14개 화면을 React 정적 페이지로 옮김 (2026-11-24, 데이터는 시안의 예시 값 그대로)
