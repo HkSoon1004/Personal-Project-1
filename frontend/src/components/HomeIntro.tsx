@@ -1,5 +1,5 @@
 // 메인 첫 화면(스크롤 최상단) 소개 영역
-// 어두운 배경 + 점 무늬 + 주황 빛 번짐 + 큰 워드마크로 첫인상을 만들고,
+// 어두운 배경 + 점 무늬 + 강조색 빛 번짐 + 큰 워드마크로 첫인상을 만들고,
 // 오른쪽에는 HeroImage와 같은 "6개월 성장 막대" 모티프를 반복해 브랜드를 통일한다.
 // 색은 디자인 토큰 클래스(투명도 수식어 포함)만 사용한다.
 
@@ -26,7 +26,7 @@ export default function HomeIntro() {
         </defs>
         <rect width="100%" height="100%" fill="url(#intro-dots)" />
       </svg>
-      {/* 배경: 주황 빛 번짐 */}
+      {/* 배경: 강조색 빛 번짐 */}
       <div
         className="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full bg-accent opacity-30 blur-3xl"
         aria-hidden="true"

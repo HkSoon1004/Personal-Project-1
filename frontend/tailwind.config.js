@@ -17,7 +17,7 @@ export default {
         'on-surface-2': '#111111',
         'primary': '#111111',
         'on-primary': '#ffffff',
-        'accent': '#ff5600',
+        'accent': '#2f5bff', // 코발트 블루 (2026-11-30 주황 #ff5600에서 변경)
         'ink': '#111111',
         'ink-muted': '#626260',
         'ink-subtle': '#7b7b78',

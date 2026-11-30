@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // 안내 페이지(취업지원·도서관·내일배움카드) 상단 영역
-// 메인 첫 화면(HomeIntro)과 같은 어두운 배경 + 점 무늬 + 주황 빛 번짐을 쓴다.
+// 메인 첫 화면(HomeIntro)과 같은 어두운 배경 + 점 무늬 + 강조색 빛 번짐을 쓴다.
 
 type PageHeroProps = {
   eyebrow: string;

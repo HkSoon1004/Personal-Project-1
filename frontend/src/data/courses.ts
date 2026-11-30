@@ -200,3 +200,12 @@ export const recruitingCourses = () =>
   COURSES.flatMap((course) =>
     course.cohorts.filter((c) => c.status === "RECRUITING").map((cohort) => ({ course, cohort })),
   ).sort((a, b) => (a.cohort.dday ?? 0) - (b.cohort.dday ?? 0));
+
+/** 과정 카드에 보여 줄 대표 기수: 모집중 → 모집예정 → 그 외(마감) 순으로 고른다 */
+export const representativeCohort = (course: Course): Cohort =>
+  course.cohorts.find((c) => c.status === "RECRUITING") ??
+  course.cohorts.find((c) => c.status === "UPCOMING") ??
+  course.cohorts[0];
+
+/** 과정 목록 분야 탭 순서 */
+export const CATEGORIES = ["백엔드", "프론트엔드", "UI/UX 디자인", "PM"];

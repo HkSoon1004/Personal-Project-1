@@ -3,7 +3,7 @@ type LogoProps = {
 };
 
 // 커리어핏 로고
-// 마크: 한 단씩 높아지는 계단(성장) 맨 위에 사람(점)이 올라선 모양. 마지막 계단은 주황(=Fit).
+// 마크: 한 단씩 높아지는 계단(성장) 맨 위에 사람(점)이 올라선 모양. 마지막 계단은 강조색(=Fit).
 // 링크에 마우스를 올리면 점이 폴짝 뛰어오른다(group-hover).
 export default function Logo({ size = "md" }: LogoProps) {
   const mark = size === "sm" ? "w-6 h-6" : "w-8 h-8";
