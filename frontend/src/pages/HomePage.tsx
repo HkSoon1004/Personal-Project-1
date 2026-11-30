@@ -8,16 +8,19 @@ export default function HomePage() {
       <main className="flex-1">
         {/* 2. Hero Banner + Product Mockup */}
         <section className="max-w-[1280px] mx-auto px-lg pt-xxl pb-section">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-xxl items-center">
+          {/* 두 열의 윗선을 맞추고(기본 stretch), 오른쪽 열은 선발 절차 카드로 왼쪽 열 높이만큼 채운다 */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-xxl">
             <div className="lg:col-span-6 flex flex-col items-start gap-lg">
               <HeroImage />
               <div className="flex flex-col gap-xs">
                 <span className="font-eyebrow text-eyebrow text-ink-muted">실무 기반 6개월 집중 부트캠프</span>
-                <h1 className="font-display text-display-md-mobile lg:text-display-md text-ink text-balance">
-                  현업의 기준으로 배우고, 결과로 증명합니다.
+                <h1 className="font-display text-display-md-mobile lg:text-display-md text-ink">
+                  현업의 기준으로 배우고,
+                  <br />
+                  결과로 증명합니다.
                 </h1>
               </div>
-              <p className="font-body text-body-lg text-ink-muted max-w-prose text-pretty">
+              <p className="font-body text-body-lg text-ink-muted max-w-prose">
                 지원부터 서류 심사, 실무 코드 리뷰, 수료 후 커리어 연결까지. 한 기수 정원 30명의 밀도 있는 학습 경험을 제공합니다.
               </p>
               <div className="flex flex-wrap items-center gap-sm pt-xs">
@@ -32,7 +35,7 @@ export default function HomePage() {
             </div>
 
             {/* Product-Mockup-Led Hero Visual (Intercom Style) */}
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-6 flex flex-col gap-lg">
               <div className="bg-surface-1 border border-hairline rounded-xl p-md md:p-lg flex flex-col gap-lg">
                 <div className="flex items-center justify-between border-b border-hairline-soft pb-md">
                   <div className="flex items-center gap-sm">
@@ -81,6 +84,31 @@ export default function HomePage() {
                     </span>
                   </div>
                 </div>
+              </div>
+
+              {/* 선발 절차: 지원 → 심사 → 결제 → 수강 확정 (서비스의 실제 흐름) */}
+              <div className="flex-1 bg-surface-1 border border-hairline rounded-xl p-md md:p-lg flex flex-col justify-between gap-md">
+                <div className="flex items-center justify-between">
+                  <span className="font-body text-body-sm text-ink">합류까지 4단계</span>
+                  <span className="font-caption text-caption text-ink-muted">평균 2주 소요</span>
+                </div>
+                <ol className="grid grid-cols-2 md:grid-cols-4 gap-sm">
+                  {[
+                    { icon: "edit_note", title: "지원서 제출", desc: "온라인 3분" },
+                    { icon: "fact_check", title: "서류 심사", desc: "5영업일 이내" },
+                    { icon: "credit_card", title: "결제", desc: "합격 후 72시간" },
+                    { icon: "verified", title: "수강 확정", desc: "개강 안내 발송" },
+                  ].map((step, i) => (
+                    <li key={step.title} className="bg-canvas rounded-lg p-sm flex flex-col gap-xs">
+                      <span className="flex items-center justify-between">
+                        <span className="material-symbols-outlined text-ink" aria-hidden="true">{step.icon}</span>
+                        <span className="font-mono text-mono text-ink-muted">0{i + 1}</span>
+                      </span>
+                      <span className="font-body text-body-sm text-ink">{step.title}</span>
+                      <span className="font-caption text-caption text-ink-muted">{step.desc}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
           </div>
@@ -277,7 +305,6 @@ export default function HomePage() {
               “단순히 문법을 배우는 것이 아니라, 왜 이 구조를 선택했는지 근거를 대며 코드를 작성하는 습관이 자리 잡았습니다.”
             </p>
             <div className="flex items-center gap-md">
-              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAErfjmrwc1wRohZhvVhx_zmnpHR03La5q4P1pNeWaH7kCyLpQKHfRSKZBR8odi9Kf5xb-Aj3rfELR_XlRe-FZA0h-jv4RHGiHcszygJEcQWfgO6ORmtD25vTgSOqA2u0RXkX9xVByGln6WNU42JRThgwVQ5UzWInzh8dPOIxAbGgZ0-QVn5a8brqpo4n4p_ZhfPFHAp5vth3EBqbbBFsDl2Lo9lkSBbSmO4iO0NcLDYJnXVekhfDoqG0PLIQ" alt="김민준 수료생 프로필" className="w-12 h-12 rounded-full object-cover" />
               <div className="flex flex-col">
                 <span className="font-body text-body-sm text-inverse-ink">김민준 · 백엔드 10기 수료</span>
                 <span className="font-caption text-caption text-inverse-ink-muted">현 토스페이먼츠 서버 개발자</span>
@@ -292,7 +319,6 @@ export default function HomePage() {
                 “매주 현업 시니어의 PR 리뷰를 받으면서 테스트 코드와 예외 처리에 대한 기준이 완전히 달라졌습니다. 실무 면접에서도 그대로 도움이 됐습니다.”
               </p>
               <div className="flex items-center gap-sm pt-md border-t border-hairline-soft">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAErfjmrwc1wRohZhvVhx_zmnpHR03La5q4P1pNeWaH7kCyLpQKHfRSKZBR8odi9Kf5xb-Aj3rfELR_XlRe-FZA0h-jv4RHGiHcszygJEcQWfgO6ORmtD25vTgSOqA2u0RXkX9xVByGln6WNU42JRThgwVQ5UzWInzh8dPOIxAbGgZ0-QVn5a8brqpo4n4p_ZhfPFHAp5vth3EBqbbBFsDl2Lo9lkSBbSmO4iO0NcLDYJnXVekhfDoqG0PLIQ" alt="박서준 수료생" className="w-10 h-10 rounded-full object-cover" />
                 <div className="flex flex-col">
                   <span className="font-body text-body-sm text-ink">박서준</span>
                   <span className="font-caption text-caption text-ink-muted">프론트엔드 7기 · 당근마켓</span>
@@ -305,7 +331,6 @@ export default function HomePage() {
                 “디자인 토큰부터 개발자와의 핸드오프까지 실제 팀 프로젝트로 경험한 덕분에, 입사 첫 주부터 실무에 바로 투입될 수 있었습니다.”
               </p>
               <div className="flex items-center gap-sm pt-md border-t border-hairline-soft">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBX2yZ2HxFA5mv4gGrty3m7CTY-5gbhawxEfLi_uSRNmBqch5TkOBODIIOVIPyO3aVVOW0PK9kyVBPx_0kOfSQO_hYGUyx99AJm3cwSy5D34Aw5fSOsXurh7LlCPczI7gn3GesotOVcBUIEfr8o2lswnwqClzBnCS93EiuBiUJ-3OvSev8CYwA3RP4pHQdXTaAqynHfkQrab6piHruN5NWQq_0LyNpj_8OM9edAT3yvHfu15LR4NpTG1aEGRA" alt="이지연 수료생" className="w-10 h-10 rounded-full object-cover" />
                 <div className="flex flex-col">
                   <span className="font-body text-body-sm text-ink">이지연</span>
                   <span className="font-caption text-caption text-ink-muted">UI/UX 디자인 5기 · 무신사</span>
@@ -318,7 +343,6 @@ export default function HomePage() {
                 “막연했던 기획 업무를 지표 설계와 우선순위 프레임워크로 정리할 수 있었고, 개발·디자인 직군과 협업하는 언어를 배웠습니다.”
               </p>
               <div className="flex items-center gap-sm pt-md border-t border-hairline-soft">
-                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCO8Eg77O9fu606MDkrTrAcQZD4YiEaSkroQ58vOopWj8aWiJOp17cHGV4Ae48K-RDz1Kqi5be8MmC7oCP4EqQ9yy7xyUXaubF6kgfipLHwbReuhhqutwzG-luOe8tBAGKqzWKwq0Zdrs9gHvxtO9-xPqihjeBa-3DRhzVFK9aTvIYcRqUuKJJfii4ddSCPLZbxauWfbOVue6zWS5lZif3bCY0nX48SbSlXyVbLFWcwvp8dacAX2vn9Qli40Q" alt="최도현 수료생" className="w-10 h-10 rounded-full object-cover" />
                 <div className="flex flex-col">
                   <span className="font-body text-body-sm text-ink">최도현</span>
                   <span className="font-caption text-caption text-ink-muted">PM 4기 · 오늘의집</span>

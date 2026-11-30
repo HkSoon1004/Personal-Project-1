@@ -5,6 +5,9 @@
 @layer base {
   body {
     @apply bg-canvas text-ink font-body antialiased;
+    /* 한글이 단어 중간에서 줄바꿈되지 않게 한다 (긴 영문·URL은 넘치지 않게 강제 줄바꿈) */
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 }
 
