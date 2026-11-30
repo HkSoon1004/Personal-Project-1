@@ -4,7 +4,7 @@ import { Link } from "react-router";
 export default function AdminDashboardPage() {
   return (
     <>
-      <main className="flex-1 p-xl flex flex-col gap-xl min-w-0">
+      <main className="flex-1 p-md md:p-xl flex flex-col gap-xl min-w-0">
         <h1 className="font-display text-display-md-mobile md:text-display-md text-ink">대시보드</h1>
 
         {/* 1. 요약 카드 4개 */}
@@ -31,7 +31,7 @@ export default function AdminDashboardPage() {
         <section className="flex flex-col gap-md">
           <h2 className="font-headline text-headline text-ink">모집 중 기수</h2>
           <div className="bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="border-b border-hairline bg-canvas">
                   <th className="px-lg py-sm font-caption text-caption text-ink-muted">과정·기수</th>
@@ -75,7 +75,7 @@ export default function AdminDashboardPage() {
             <Link to="/admin/payments" className="font-body text-body-sm text-ink-muted hover:text-ink">전체 보기</Link>
           </div>
           <div className="bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="border-b border-hairline bg-canvas">
                   <th className="px-lg py-sm font-caption text-caption text-ink-muted">주문번호</th>

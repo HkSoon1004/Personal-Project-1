@@ -9,14 +9,14 @@ export default function CourseDetailPage() {
         <div className="flex flex-col gap-md pb-xl border-b border-hairline">
           <div className="flex flex-wrap items-center gap-xs">
             <span className="font-caption text-caption bg-surface-2 text-ink px-sm py-xxs rounded-xs">백엔드</span>
-            <span className="font-caption text-caption bg-surface-1 border border-hairline text-ink px-sm py-xxs rounded-xs">16주 과정 · 온라인 실시간</span>
+            <span className="font-caption text-caption bg-surface-1 border border-hairline text-ink px-sm py-xxs rounded-xs">6개월 과정 · 온라인 실시간</span>
             <span className="font-caption text-caption bg-surface-1 border border-hairline text-ink px-sm py-xxs rounded-xs">자비 수강</span>
           </div>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-ink text-balance">
             백엔드 자바 스프링 부트캠프
           </h1>
           <p className="font-body text-body-lg text-ink-muted max-w-2xl text-pretty">
-            Java, Spring Boot, JPA를 기반으로 대용량 트래픽 처리와 MSA 설계까지 현업 시니어 코드 리뷰로 완성하는 16주 집중 과정입니다.
+            Java, Spring Boot, JPA를 기반으로 대용량 트래픽 처리와 MSA 설계까지 현업 시니어 코드 리뷰로 완성하는 6개월 집중 과정입니다.
           </p>
         </div>
 
@@ -55,13 +55,13 @@ export default function CourseDetailPage() {
               </div>
             </section>
 
-            {/* 4. 커리큘럼 (주차별 아코디언) */}
+            {/* 4. 커리큘럼 (개월차별 아코디언) */}
             <section id="curriculum" className="flex flex-col gap-lg">
               <h2 className="font-headline text-headline text-ink">커리큘럼</h2>
               <div className="flex flex-col gap-sm">
                 <details open className="bg-surface-1 border border-hairline rounded-lg p-lg">
                   <summary className="flex items-center justify-between cursor-pointer list-none">
-                    <span className="font-card text-card-title text-ink">1~4주차 · Java 핵심과 객체지향 설계</span>
+                    <span className="font-card text-card-title text-ink">1~2개월차 · Java 핵심과 객체지향 설계</span>
                     <span className="material-symbols-outlined text-ink-muted" aria-hidden="true">expand_more</span>
                   </summary>
                   <p className="font-body text-body-sm text-ink-muted mt-md pt-md border-t border-hairline-soft">
@@ -70,7 +70,7 @@ export default function CourseDetailPage() {
                 </details>
                 <details className="bg-surface-1 border border-hairline rounded-lg p-lg">
                   <summary className="flex items-center justify-between cursor-pointer list-none">
-                    <span className="font-card text-card-title text-ink">5~10주차 · Spring Boot, JPA &amp; DB 튜닝</span>
+                    <span className="font-card text-card-title text-ink">3~4개월차 · Spring Boot, JPA &amp; DB 튜닝</span>
                     <span className="material-symbols-outlined text-ink-muted" aria-hidden="true">expand_more</span>
                   </summary>
                   <p className="font-body text-body-sm text-ink-muted mt-md pt-md border-t border-hairline-soft">
@@ -79,7 +79,7 @@ export default function CourseDetailPage() {
                 </details>
                 <details className="bg-surface-1 border border-hairline rounded-lg p-lg">
                   <summary className="flex items-center justify-between cursor-pointer list-none">
-                    <span className="font-card text-card-title text-ink">11~16주차 · 실무 팀 프로젝트 및 배포</span>
+                    <span className="font-card text-card-title text-ink">5~6개월차 · 실무 팀 프로젝트 및 배포</span>
                     <span className="material-symbols-outlined text-ink-muted" aria-hidden="true">expand_more</span>
                   </summary>
                   <p className="font-body text-body-sm text-ink-muted mt-md pt-md border-t border-hairline-soft">
@@ -168,7 +168,7 @@ export default function CourseDetailPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="font-body text-body-sm text-ink-muted">교육 기간</span>
-                <span className="font-body text-body-sm text-ink tabular-nums">2027.01.04 ~ 2027.04.23</span>
+                <span className="font-body text-body-sm text-ink tabular-nums">2027.01.04 ~ 2027.06.25</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="font-body text-body-sm text-ink-muted">남은 자리</span>

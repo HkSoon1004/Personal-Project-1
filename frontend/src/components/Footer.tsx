@@ -14,7 +14,7 @@ export default function Footer() {
         <div className="flex flex-col gap-sm">
           <Logo size="sm" />
           <p className="font-caption text-caption text-ink-muted">
-            주식회사 커리어랩 · 대표 김태현 · 사업자등록번호 211-88-94510 · 원격평생교육시설 신고번호
+            주식회사 커리어핏 · 대표 김태현 · 사업자등록번호 211-88-94510 · 원격평생교육시설 신고번호
             제2026-서울강남-0184호
           </p>
           <p className="font-caption text-caption text-ink-muted tabular-nums">

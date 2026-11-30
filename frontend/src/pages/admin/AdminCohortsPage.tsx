@@ -2,7 +2,7 @@
 export default function AdminCohortsPage() {
   return (
     <>
-      <main className="flex-1 p-xl flex flex-col gap-xl min-w-0">
+      <main className="flex-1 p-md md:p-xl flex flex-col gap-xl min-w-0">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-display-md-mobile md:text-display-md text-ink">기수 관리</h1>
           <button type="button" className="inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-10 rounded-md hover:opacity-90">
@@ -28,7 +28,7 @@ export default function AdminCohortsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl items-start">
           {/* 2. 기수 목록 */}
           <section className="lg:col-span-7 bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="border-b border-hairline bg-canvas">
                   <th className="px-md py-sm font-caption text-caption text-ink-muted">과정·기수</th>

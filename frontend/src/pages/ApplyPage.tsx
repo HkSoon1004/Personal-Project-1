@@ -13,7 +13,7 @@ export default function ApplyPage() {
           <div className="flex flex-col gap-xxs">
             <span className="font-caption text-caption text-ink-muted">백엔드 · 12기</span>
             <h2 className="font-card text-card-title text-ink">백엔드 자바 스프링 부트캠프</h2>
-            <span className="font-body text-body-sm text-ink-muted tabular-nums">교육 기간 2027.01.04 ~ 2027.04.23</span>
+            <span className="font-body text-body-sm text-ink-muted tabular-nums">교육 기간 2027.01.04 ~ 2027.06.25</span>
           </div>
           <div className="flex flex-col md:items-end gap-xxs">
             <span className="font-caption text-caption text-ink-muted">수강료</span>

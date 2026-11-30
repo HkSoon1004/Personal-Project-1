@@ -1,6 +1,6 @@
 # frontend
 
-커리어랩 부트캠프 플랫폼의 프론트엔드 (React + Vite + TypeScript + Tailwind CSS v3).
+커리어핏 부트캠프 플랫폼의 프론트엔드 (React + Vite + TypeScript + Tailwind CSS v3).
 
 ```bash
 npm install

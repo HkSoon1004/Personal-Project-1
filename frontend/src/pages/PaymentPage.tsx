@@ -16,7 +16,7 @@ export default function PaymentPage() {
             <section className="bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-sm">
               <span className="font-caption text-caption text-ink-muted">주문 정보</span>
               <h2 className="font-card text-card-title text-ink">프론트엔드 React &amp; TS 부트캠프 · 9기</h2>
-              <p className="font-body text-body-sm text-ink-muted tabular-nums">교육 기간 2027.01.11 ~ 2027.05.02</p>
+              <p className="font-body text-body-sm text-ink-muted tabular-nums">교육 기간 2027.01.11 ~ 2027.07.02</p>
               <p className="font-caption text-caption text-ink-muted pt-xs border-t border-hairline-soft">
                 결제 버튼 클릭 시 정원 선점이 10분간 유지되며 PG 결제창으로 이동합니다.
               </p>

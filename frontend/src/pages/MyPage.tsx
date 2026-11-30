@@ -84,7 +84,7 @@ export default function MyPage() {
           <section id="payments" className="flex flex-col gap-lg">
             <h2 className="font-headline text-headline text-ink">결제·환불 내역</h2>
             <div className="bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-hairline bg-canvas">
                     <th className="px-lg py-sm font-caption text-caption text-ink-muted">결제일</th>

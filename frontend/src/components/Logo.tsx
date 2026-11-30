@@ -11,7 +11,7 @@ export default function Logo({ size = "md" }: LogoProps) {
       >
         C
       </span>
-      <span className="font-button text-button text-ink">커리어랩</span>
+      <span className="font-button text-button text-ink">커리어핏</span>
     </span>
   );
 }

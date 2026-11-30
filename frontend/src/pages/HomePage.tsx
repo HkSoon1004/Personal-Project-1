@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import HeroImage from "../components/HeroImage";
 
 // 원본 시안: docs/design/stitch/u_01/code.html
 export default function HomePage() {
@@ -9,10 +10,13 @@ export default function HomePage() {
         <section className="max-w-[1280px] mx-auto px-lg pt-xxl pb-section">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-xxl items-center">
             <div className="lg:col-span-6 flex flex-col items-start gap-lg">
-              <span className="font-eyebrow text-eyebrow text-ink-muted">실무 기반 16주 집중 부트캠프</span>
-              <h1 className="font-display text-display-xl-mobile lg:text-display-xl text-ink text-balance">
-                현업의 기준으로 배우고, 결과로 증명합니다.
-              </h1>
+              <HeroImage />
+              <div className="flex flex-col gap-xs">
+                <span className="font-eyebrow text-eyebrow text-ink-muted">실무 기반 6개월 집중 부트캠프</span>
+                <h1 className="font-display text-display-md-mobile lg:text-display-md text-ink text-balance">
+                  현업의 기준으로 배우고, 결과로 증명합니다.
+                </h1>
+              </div>
               <p className="font-body text-body-lg text-ink-muted max-w-prose text-pretty">
                 지원부터 서류 심사, 실무 코드 리뷰, 수료 후 커리어 연결까지. 한 기수 정원 30명의 밀도 있는 학습 경험을 제공합니다.
               </p>
@@ -29,7 +33,7 @@ export default function HomePage() {
 
             {/* Product-Mockup-Led Hero Visual (Intercom Style) */}
             <div className="lg:col-span-6">
-              <div className="bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-lg">
+              <div className="bg-surface-1 border border-hairline rounded-xl p-md md:p-lg flex flex-col gap-lg">
                 <div className="flex items-center justify-between border-b border-hairline-soft pb-md">
                   <div className="flex items-center gap-sm">
                     <span className="w-3 h-3 rounded-full bg-hairline" aria-hidden="true"></span>
@@ -44,19 +48,19 @@ export default function HomePage() {
 
                 {/* In-product UI snippet: Code Review & Cohort Telemetry */}
                 <div className="grid grid-cols-3 gap-sm">
-                  <div className="bg-canvas rounded-lg p-md flex flex-col gap-xxs">
+                  <div className="bg-canvas rounded-lg p-sm md:p-md flex flex-col gap-xxs">
                     <span className="font-caption text-caption text-ink-muted">수료율</span>
-                    <span className="font-card text-card-title text-ink tabular-nums">94.2%</span>
+                    <span className="font-card text-card-title text-ink tabular-nums whitespace-nowrap">94.2%</span>
                     <span className="font-caption text-caption text-ink-muted">지난 기수 기준</span>
                   </div>
-                  <div className="bg-canvas rounded-lg p-md flex flex-col gap-xxs">
+                  <div className="bg-canvas rounded-lg p-sm md:p-md flex flex-col gap-xxs">
                     <span className="font-caption text-caption text-ink-muted">평균 PR 리뷰</span>
-                    <span className="font-card text-card-title text-ink tabular-nums">18.4회</span>
-                    <span className="font-caption text-caption text-ink-muted">1인당 16주</span>
+                    <span className="font-card text-card-title text-ink tabular-nums whitespace-nowrap">18.4회</span>
+                    <span className="font-caption text-caption text-ink-muted">1인당 6개월</span>
                   </div>
-                  <div className="bg-canvas rounded-lg p-md flex flex-col gap-xxs">
+                  <div className="bg-canvas rounded-lg p-sm md:p-md flex flex-col gap-xxs">
                     <span className="font-caption text-caption text-ink-muted">선발 정원</span>
-                    <span className="font-card text-card-title text-ink tabular-nums">30명</span>
+                    <span className="font-card text-card-title text-ink tabular-nums whitespace-nowrap">30명</span>
                     <span className="font-caption text-caption text-ink-muted">소수 정예</span>
                   </div>
                 </div>

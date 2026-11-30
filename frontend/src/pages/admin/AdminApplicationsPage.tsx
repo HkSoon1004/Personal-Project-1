@@ -2,22 +2,22 @@
 export default function AdminApplicationsPage() {
   return (
     <>
-      <main className="flex-1 p-xl flex flex-col gap-xl min-w-0">
+      <main className="flex-1 p-md md:p-xl flex flex-col gap-xl min-w-0">
         <h1 className="font-display text-display-md-mobile md:text-display-md text-ink">지원자 심사 · 백엔드 12기</h1>
 
         {/* 1. 기수 현황 */}
-        <section className="grid grid-cols-3 gap-md">
-          <div className="bg-surface-1 border border-hairline rounded-lg p-lg flex flex-col gap-xxs">
+        <section className="grid grid-cols-3 gap-sm md:gap-md">
+          <div className="bg-surface-1 border border-hairline rounded-lg p-md md:p-lg flex flex-col gap-xxs">
             <span className="font-caption text-caption text-ink-muted">확정 / 정원</span>
-            <span className="font-headline text-headline text-ink tabular-nums">22 / 30</span>
+            <span className="font-headline text-card-title md:text-headline text-ink tabular-nums whitespace-nowrap">22 / 30</span>
           </div>
-          <div className="bg-surface-1 border border-hairline rounded-lg p-lg flex flex-col gap-xxs">
+          <div className="bg-surface-1 border border-hairline rounded-lg p-md md:p-lg flex flex-col gap-xxs">
             <span className="font-caption text-caption text-ink-muted">합격</span>
-            <span className="font-headline text-headline text-ink tabular-nums">28</span>
+            <span className="font-headline text-card-title md:text-headline text-ink tabular-nums whitespace-nowrap">28</span>
           </div>
-          <div className="bg-surface-1 border border-hairline rounded-lg p-lg flex flex-col gap-xxs">
+          <div className="bg-surface-1 border border-hairline rounded-lg p-md md:p-lg flex flex-col gap-xxs">
             <span className="font-caption text-caption text-ink-muted">심사 대기</span>
-            <span className="font-headline text-headline text-ink tabular-nums">14</span>
+            <span className="font-headline text-card-title md:text-headline text-ink tabular-nums whitespace-nowrap">14</span>
           </div>
         </section>
 
@@ -34,7 +34,7 @@ export default function AdminApplicationsPage() {
           {/* 3. 지원자 목록 */}
           <section className="lg:col-span-7 bg-surface-1 border border-hairline rounded-xl flex flex-col overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-hairline bg-canvas">
                     <th className="px-md py-sm font-caption text-caption text-ink-muted">선택</th>

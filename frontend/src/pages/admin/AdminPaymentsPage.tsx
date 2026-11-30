@@ -2,7 +2,7 @@
 export default function AdminPaymentsPage() {
   return (
     <>
-      <main className="flex-1 p-xl flex flex-col gap-xl min-w-0">
+      <main className="flex-1 p-md md:p-xl flex flex-col gap-xl min-w-0">
         <h1 className="font-display text-display-md-mobile md:text-display-md text-ink">결제·환불 관리</h1>
 
         {/* 1. 필터 */}
@@ -23,7 +23,7 @@ export default function AdminPaymentsPage() {
 
         {/* 2. 결제 목록 */}
         <section className="bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
               <tr className="border-b border-hairline bg-canvas">
                 <th className="px-lg py-sm font-caption text-caption text-ink-muted">주문번호</th>

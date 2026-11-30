@@ -2,7 +2,7 @@
 export default function AdminCoursesPage() {
   return (
     <>
-      <main className="flex-1 p-xl flex flex-col gap-xl min-w-0">
+      <main className="flex-1 p-md md:p-xl flex flex-col gap-xl min-w-0">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-display-md-mobile md:text-display-md text-ink">과정 관리</h1>
           <button type="button" className="inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-10 rounded-md hover:opacity-90">
@@ -13,7 +13,7 @@ export default function AdminCoursesPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl items-start">
           {/* 1. 과정 목록 */}
           <section className="lg:col-span-7 bg-surface-1 border border-hairline rounded-xl overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="border-b border-hairline bg-canvas">
                   <th className="px-lg py-sm font-caption text-caption text-ink-muted">분야</th>
@@ -84,10 +84,10 @@ export default function AdminCoursesPage() {
               <div className="flex flex-col gap-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-body text-body-sm text-ink">커리큘럼</span>
-                  <button type="button" className="font-caption text-caption text-ink underline">+ 주차 추가</button>
+                  <button type="button" className="font-caption text-caption text-ink underline">+ 커리큘럼 추가</button>
                 </div>
                 <div className="bg-canvas border border-hairline-soft rounded-md p-sm flex items-center justify-between">
-                  <span className="font-caption text-caption text-ink">1~4주차 · Java 핵심과 객체지향 설계</span>
+                  <span className="font-caption text-caption text-ink">1~2개월차 · Java 핵심과 객체지향 설계</span>
                   <button type="button" className="font-caption text-caption text-ink-muted hover:text-ink">삭제</button>
                 </div>
               </div>
