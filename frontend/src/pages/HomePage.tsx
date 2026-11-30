@@ -2,8 +2,9 @@ import { Link } from "react-router";
 import HeroImage from "../components/HeroImage";
 import HomeFaq from "../components/HomeFaq";
 import HomeIntro from "../components/HomeIntro";
+import { formatPrice, recruitingCourses } from "../data/courses";
 
-// 지금 모집 중인 기수 (시안의 예시 값. dday는 2026-11-30 기준 예시이며 API 연동 시 마감 시각으로 계산한다)
+// 지금 모집 중인 기수: src/data/courses.ts에서 모집중 기수만 뽑아 마감이 가까운 순으로 보여 준다
 type Cohort = {
   to: string;
   tag: string;
@@ -16,12 +17,17 @@ type Cohort = {
   price: string;
 };
 
-const COHORTS: Cohort[] = [
-  { to: "/courses/backend-spring-12", tag: "백엔드 · 12기", title: "백엔드 자바 스프링 부트캠프", summary: "대용량 트래픽 처리와 MSA 설계까지 실무 아키텍처 완성", deadline: "2026.12.15", dday: 15, left: 8, capacity: 30, price: "4,200,000원" },
-  { to: "/courses/frontend-react-09", tag: "프론트엔드 · 9기", title: "프론트엔드 React & TS 부트캠프", summary: "성능 최적화와 디자인 시스템 구축 중심의 웹 엔지니어링", deadline: "2026.12.20", dday: 20, left: 12, capacity: 30, price: "3,800,000원" },
-  { to: "/courses/uiux-design-07", tag: "UI/UX 디자인 · 7기", title: "프로덕트 UI/UX 디자인 부트캠프", summary: "문제 정의부터 디자인 시스템, 개발 협업까지 실전 포트폴리오", deadline: "2026.12.22", dday: 22, left: 5, capacity: 25, price: "3,600,000원" },
-  { to: "/courses/pm-product-06", tag: "PM · 6기", title: "IT 프로덕트 매니저 부트캠프", summary: "데이터 기반 가설 검증과 PRD 작성, 팀 프로젝트 리딩", deadline: "2026.12.28", dday: 28, left: 11, capacity: 25, price: "3,400,000원" },
-];
+const COHORTS: Cohort[] = recruitingCourses().map(({ course, cohort }) => ({
+  to: `/courses/${course.slug}`,
+  tag: `${course.category} · ${cohort.no}기`,
+  title: course.title,
+  summary: course.summary,
+  deadline: cohort.recruitEnd,
+  dday: cohort.dday ?? 0,
+  left: cohort.left,
+  capacity: cohort.capacity,
+  price: formatPrice(cohort.price),
+}));
 
 // 평소에는 밝은 카드(읽기 편하게), 마우스를 올리면 어두운 카드로 바뀌어 강조된다.
 function RecruitingCard({ cohort: c }: { cohort: Cohort }) {
