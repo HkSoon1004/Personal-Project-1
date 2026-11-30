@@ -94,7 +94,7 @@ export default function CourseDetailPage() {
               <h2 className="font-headline text-headline text-ink">지원 대상 및 선발 절차</h2>
               <div className="bg-surface-1 border border-hairline rounded-lg p-xl flex flex-col gap-lg">
                 <p className="font-body text-body text-ink">
-                  평일 09:00 ~ 18:00 풀타임 몰입이 가능하고, 기초 프로그래밍 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.
+                  평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, 기초 프로그래밍 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.
                 </p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-md pt-md border-t border-hairline-soft">
                   <div className="flex flex-col gap-xxs">

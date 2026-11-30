@@ -1,24 +1,29 @@
 import { Link } from "react-router";
 import HeroImage from "../components/HeroImage";
+import HomeFaq from "../components/HomeFaq";
+import HomeIntro from "../components/HomeIntro";
 
 // 원본 시안: docs/design/stitch/u_01/code.html
 export default function HomePage() {
   return (
     <>
       <main className="flex-1">
+        {/* 1. 첫 화면 소개 영역 (강한 배경·무늬) */}
+        <HomeIntro />
+
         {/* 2. Hero Banner + Product Mockup */}
-        <section className="max-w-[1280px] mx-auto px-lg pt-xxl pb-section">
+        <section className="max-w-[1280px] mx-auto px-lg pt-section pb-section">
           {/* 두 열의 윗선을 맞추고(기본 stretch), 오른쪽 열은 선발 절차 카드로 왼쪽 열 높이만큼 채운다 */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-xxl">
             <div className="lg:col-span-6 flex flex-col items-start gap-lg">
               <HeroImage />
               <div className="flex flex-col gap-xs">
                 <span className="font-eyebrow text-eyebrow text-ink-muted">실무 기반 6개월 집중 부트캠프</span>
-                <h1 className="font-display text-display-md-mobile lg:text-display-md text-ink">
+                <h2 className="font-display text-display-md-mobile lg:text-display-md text-ink">
                   현업의 기준으로 배우고,
                   <br />
                   결과로 증명합니다.
-                </h1>
+                </h2>
               </div>
               <p className="font-body text-body-lg text-ink-muted max-w-prose">
                 지원부터 서류 심사, 실무 코드 리뷰, 수료 후 커리어 연결까지. 한 기수 정원 30명의 밀도 있는 학습 경험을 제공합니다.
@@ -115,7 +120,7 @@ export default function HomePage() {
         </section>
 
         {/* 3. 지금 모집 중인 과정 (Recruiting Cohorts) */}
-        <section id="recruiting-cohorts" className="max-w-[1280px] mx-auto px-lg pb-section">
+        <section id="recruiting-cohorts" className="max-w-[1280px] mx-auto px-lg pb-section scroll-mt-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-md mb-xl">
             <div className="flex flex-col gap-xs">
               <span className="font-eyebrow text-eyebrow text-ink-muted">모집 현황</span>
@@ -351,6 +356,9 @@ export default function HomePage() {
             </article>
           </div>
         </section>
+
+        {/* 6. 자주 묻는 질문 + 고객센터 안내 */}
+        <HomeFaq />
       </main>
     </>
   );
