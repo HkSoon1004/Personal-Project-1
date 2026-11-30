@@ -21,7 +21,7 @@
 | 캐시·락 | Redis (2차부터) |
 | 프론트엔드 | React 19, Vite, TypeScript, React Router, Tailwind CSS v3 (디자인 토큰은 Stitch 시안에서 가져옴), TanStack Query (API 연동 시 추가) |
 | 결제 | PG사 테스트 모드 (예: 토스페이먼츠) |
-| 배포 | 프론트엔드: **Vercel** (GitHub `main` push 시 자동 배포, Root Directory `frontend`, SPA 경로는 `frontend/vercel.json`) / 백엔드: Docker, GitHub Actions, AWS(EC2/RDS/S3) 예정 |
+| 배포 | 프론트엔드: **Cloudflare Pages** (GitHub `main` push 시 자동 배포, Root Directory `frontend`, 출력 `dist`. 2026-11-30 Vercel 계정 정지로 변경, `frontend/vercel.json`은 Vercel 복귀 대비용) / 백엔드: Docker, GitHub Actions, AWS(EC2/RDS/S3) 예정 |
 | 문서·테스트 | API 명세는 `docs/api.md`에 직접 작성, JUnit 5, AssertJ, Testcontainers, k6 |
 
 ## 저장소 구조 (예정)
@@ -110,10 +110,10 @@ docker compose up -d
 ## 현재 진행 단계
 
 > **작업 순서 조정 (2026-11-30):** DB는 수업에서 DB를 배운 뒤 구축한다. 그 전까지는
-> ① 프론트엔드 Vercel 배포 → ② 페이지 디자인 수정 + 백엔드 API 구성(DB 없이, 저장소는 인터페이스 + 메모리 구현)
+> ① 프론트엔드 배포(Cloudflare Pages) → ② 페이지 디자인 수정 + 백엔드 API 구성(DB 없이, 저장소는 인터페이스 + 메모리 구현)
 > 순서로 진행하고, DB를 붙일 때 저장소 구현을 JDBC로 바꾼다.
 
-- [ ] 프론트엔드 Vercel 배포 (정적 페이지, `frontend/vercel.json`)
+- [ ] 프론트엔드 Cloudflare Pages 배포 (정적 페이지)
 - [ ] M0. 기획과 시안 (화면 설계서, Stitch 시안, ERD 확정)
   - [x] 1차 ERD 확정 (2026-11-24, `docs/erd.md`, 결제·정원 처리 규칙은 `docs/db-design.md` 8장)
   - [x] Stitch 시안 14개 화면을 React 정적 페이지로 옮김 (2026-11-24, 데이터는 시안의 예시 값 그대로)
