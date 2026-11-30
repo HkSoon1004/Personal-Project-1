@@ -2,7 +2,8 @@
 // 답변 내용은 과정 상세(지원 대상·선발 절차), REQUIREMENTS(결제 기한 72시간, 기수별 국비/자비)와 맞춘다.
 // 정부 지원 제도(내일배움카드, 훈련장려금 등)는 기준이 바뀔 수 있어 확인처를 함께 안내한다.
 
-type Faq = { q: string; a: string };
+import FaqList, { type Faq } from "./FaqList";
+
 type FaqGroup = { title: string; items: Faq[] };
 
 const CUSTOMER_CENTER = { tel: "010-8432-2077", hours: "평일 10:00 ~ 18:00" };
@@ -83,10 +84,10 @@ const FAQ_GROUPS: FaqGroup[] = [
 
 export default function HomeFaq() {
   return (
-    <section id="faq" className="max-w-[1280px] mx-auto px-lg pb-section scroll-mt-20">
+    <section id="faq" className="max-w-[1280px] mx-auto px-lg pb-section scroll-mt-28">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl lg:gap-xxl items-start">
         {/* 왼쪽: 제목 + 고객센터 안내 (데스크톱에서는 스크롤해도 고정) */}
-        <div className="lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-lg">
+        <div className="lg:col-span-4 lg:sticky lg:top-32 flex flex-col gap-lg">
           <div className="flex flex-col gap-xs">
             <span className="font-eyebrow text-eyebrow text-ink-muted">FAQ</span>
             <h2 className="font-display text-display-md-mobile md:text-display-md text-ink">자주 묻는 질문</h2>
@@ -124,28 +125,7 @@ export default function HomeFaq() {
           {FAQ_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-sm">
               <h3 className="font-eyebrow text-eyebrow text-ink-muted">{group.title}</h3>
-              <div className="bg-surface-1 border border-hairline rounded-lg divide-y divide-hairline-soft">
-                {group.items.map((item) => (
-                  <details key={item.q} className="group">
-                    <summary className="flex items-center justify-between gap-md cursor-pointer list-none px-lg py-md rounded-lg hover:bg-canvas/60 transition-colors duration-state-change [&::-webkit-details-marker]:hidden">
-                      <span className="flex items-start gap-sm">
-                        <span className="font-mono text-mono text-accent pt-xxs" aria-hidden="true">Q</span>
-                        <span className="font-body text-body text-ink">{item.q}</span>
-                      </span>
-                      <span
-                        className="material-symbols-outlined text-ink-muted shrink-0 transition-transform duration-state-change group-open:rotate-180"
-                        aria-hidden="true"
-                      >
-                        expand_more
-                      </span>
-                    </summary>
-                    <div className="flex items-start gap-sm px-lg pb-lg">
-                      <span className="font-mono text-mono text-ink-muted pt-xxs" aria-hidden="true">A</span>
-                      <p className="font-body text-body-sm text-ink-muted">{item.a}</p>
-                    </div>
-                  </details>
-                ))}
-              </div>
+              <FaqList items={group.items} />
             </div>
           ))}
         </div>

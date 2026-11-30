@@ -120,7 +120,7 @@ export default function HomePage() {
         </section>
 
         {/* 3. 지금 모집 중인 과정 (Recruiting Cohorts) */}
-        <section id="recruiting-cohorts" className="max-w-[1280px] mx-auto px-lg pb-section scroll-mt-20">
+        <section id="recruiting-cohorts" className="max-w-[1280px] mx-auto px-lg pb-section scroll-mt-28">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-md mb-xl">
             <div className="flex flex-col gap-xs">
               <span className="font-eyebrow text-eyebrow text-ink-muted">모집 현황</span>

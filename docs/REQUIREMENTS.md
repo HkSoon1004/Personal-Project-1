@@ -230,6 +230,9 @@ stateDiagram-v2
 | U-08 | 결제 | `/applications/{id}/pay` | 1차 |
 | U-09 | 결제 결과 | `/payments/success`, `/payments/fail` | 1차 |
 | U-10 | 설명회 예약 | `/sessions` | 2차 |
+| U-11 | 취업지원 안내 | `/career` | 1차 (정적 안내) |
+| U-12 | 도서관(후기·IT 트렌드·추천 공고) | `/library` | 1차 (정적 안내) |
+| U-13 | 내일배움카드 안내 | `/naeil-card` | 1차 (정적 안내) |
 | A-01 | 관리자 대시보드 | `/admin` | 1차 |
 | A-02 | 과정 관리 | `/admin/courses` | 1차 |
 | A-03 | 기수 관리 | `/admin/cohorts` | 1차 |
