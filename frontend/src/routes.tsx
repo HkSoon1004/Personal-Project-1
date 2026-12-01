@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import RequireLogin from "./components/RequireLogin";
 import AdminLayout from "./layouts/AdminLayout";
 import UserLayout from "./layouts/UserLayout";
 import ApplyDonePage from "./pages/ApplyDonePage";
@@ -22,12 +23,12 @@ import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
 
 // 화면 ID는 docs/REQUIREMENTS.md 7장 화면 목록을 따른다.
-// 인증 API 연동 전이라 로그인 상태는 라우트 그룹별로 고정한다.
+// 헤더의 로그인 상태는 /api/me로 확인한 실제 값이다 (components/AuthProvider.tsx).
 export const routes: RouteObject[] = [
   {
-    // 비회원도 보는 화면
-    element: <UserLayout loggedIn={false} />,
+    element: <UserLayout />,
     children: [
+      // 비회원도 보는 화면
       { path: "/", element: <HomePage /> }, // U-01
       { path: "/courses", element: <CourseListPage /> }, // U-02
       { path: "/courses/:courseId", element: <CourseDetailPage /> }, // U-03
@@ -36,19 +37,19 @@ export const routes: RouteObject[] = [
       { path: "/career", element: <CareerPage /> }, // U-11
       { path: "/library", element: <LibraryPage /> }, // U-12
       { path: "/naeil-card", element: <NaeilCardPage /> }, // U-13
+      {
+        // 로그인한 회원 화면: 비로그인이면 로그인 화면으로 보낸다.
+        element: <RequireLogin />,
+        children: [
+          { path: "/cohorts/:cohortId/apply", element: <ApplyPage /> }, // U-05
+          { path: "/applications/:applicationId/done", element: <ApplyDonePage /> }, // U-06
+          { path: "/my", element: <MyPage /> }, // U-07
+          { path: "/applications/:applicationId/pay", element: <PaymentPage /> }, // U-08
+          { path: "/payments/success", element: <PaymentResultPage result="success" /> }, // U-09
+          { path: "/payments/fail", element: <PaymentResultPage result="fail" /> }, // U-09
+        ],
+      },
       { path: "*", element: <NotFoundPage /> },
-    ],
-  },
-  {
-    // 로그인한 회원 화면
-    element: <UserLayout loggedIn />,
-    children: [
-      { path: "/cohorts/:cohortId/apply", element: <ApplyPage /> }, // U-05
-      { path: "/applications/:applicationId/done", element: <ApplyDonePage /> }, // U-06
-      { path: "/my", element: <MyPage /> }, // U-07
-      { path: "/applications/:applicationId/pay", element: <PaymentPage /> }, // U-08
-      { path: "/payments/success", element: <PaymentResultPage result="success" /> }, // U-09
-      { path: "/payments/fail", element: <PaymentResultPage result="fail" /> }, // U-09
     ],
   },
   {

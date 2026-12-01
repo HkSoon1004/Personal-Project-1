@@ -1,12 +1,16 @@
-import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useNavigate } from "react-router";
+import { isEmailAvailable, isLoginIdAvailable, signup, type SignupInput } from "../api/auth";
+import { ApiError, errorMessage } from "../api/client";
+import { useAuth } from "../hooks/useAuth";
 
 // U-04 회원가입. 원본 시안: docs/design/stitch/u_04_login_signup/code.html
-// 아이디·이메일 중복확인과 주소 검색은 백엔드 API 연동 전이라 아직 실제로 확인하지 않는다.
+// 입력값 규칙은 서버(docs/api.md "입력값 규칙")가 최종으로 검사하고, 틀리면 서버가 보낸 문구를 그대로 보여준다.
+// 주소 검색은 아직 연결하지 않아 우편번호와 주소를 직접 입력한다.
 const inputClass =
   "w-full bg-surface-1 border border-hairline rounded-md px-sm py-sm min-h-11 font-body text-body text-ink placeholder:text-ink-muted focus:border-ink focus:ring-0";
 const sideButtonClass =
-  "shrink-0 inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink px-md min-h-11 rounded-md hover:bg-surface-2";
+  "shrink-0 inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink px-md min-h-11 rounded-md hover:bg-surface-2 disabled:opacity-60 disabled:cursor-not-allowed";
 
 type FieldProps = {
   id: string;
@@ -29,15 +33,141 @@ function Field({ id, label, required, hint, children }: FieldProps) {
   );
 }
 
-const PENDING_CHECK_MESSAGE = "중복확인은 서버 연동 후 사용할 수 있어요.";
+/** 중복확인 결과. checkedValue는 "사용 가능"으로 확인된 값이고, 입력이 바뀌면 다시 확인해야 한다. */
+type CheckState = {
+  checkedValue: string | null;
+  message: string;
+  tone: "muted" | "success" | "error";
+};
+
+const UNCHECKED: CheckState = { checkedValue: null, message: "", tone: "muted" };
+
+const toneClass = {
+  muted: "text-ink-muted",
+  success: "text-semantic-success",
+  error: "text-semantic-error",
+};
+
+function CheckHint({ state, fallback }: { state: CheckState; fallback?: string }) {
+  const message = state.message || fallback;
+  if (!message) return null;
+  return (
+    <p role={state.tone === "error" ? "alert" : undefined} className={`font-caption text-caption ${toneClass[state.tone]}`}>
+      {message}
+    </p>
+  );
+}
+
+const EMPTY_FORM: SignupInput = {
+  loginId: "",
+  password: "",
+  email: "",
+  name: "",
+  phone: "",
+  zipCode: "",
+  address: "",
+  addressDetail: "",
+};
 
 export default function SignupPage() {
-  const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
-  const [idCheckMessage, setIdCheckMessage] = useState("");
-  const [emailCheckMessage, setEmailCheckMessage] = useState("");
+  const { member } = useAuth();
+  const navigate = useNavigate();
 
-  const passwordMismatch = passwordConfirm.length > 0 && password !== passwordConfirm;
+  const [form, setForm] = useState<SignupInput>(EMPTY_FORM);
+  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [idCheck, setIdCheck] = useState<CheckState>(UNCHECKED);
+  const [emailCheck, setEmailCheck] = useState<CheckState>(UNCHECKED);
+  const [checking, setChecking] = useState<"loginId" | "email" | null>(null);
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  if (member) {
+    return <Navigate to="/" replace />;
+  }
+
+  const passwordMismatch = passwordConfirm.length > 0 && form.password !== passwordConfirm;
+
+  /** 입력 칸 하나를 바꾼다. 아이디·이메일이 바뀌면 중복확인을 다시 해야 한다. */
+  const update = (key: keyof SignupInput) => (event: { target: { value: string } }) => {
+    const value = event.target.value;
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === "loginId") setIdCheck(UNCHECKED);
+    if (key === "email") setEmailCheck(UNCHECKED);
+  };
+
+  const checkLoginId = async () => {
+    const value = form.loginId.trim();
+    if (!value) {
+      setIdCheck({ ...UNCHECKED, message: "아이디를 입력해 주세요.", tone: "error" });
+      return;
+    }
+    setChecking("loginId");
+    try {
+      setIdCheck(
+        (await isLoginIdAvailable(value))
+          ? { checkedValue: value, message: "사용할 수 있는 아이디예요.", tone: "success" }
+          : { ...UNCHECKED, message: "이미 사용 중인 아이디예요.", tone: "error" },
+      );
+    } catch (e) {
+      setIdCheck({ ...UNCHECKED, message: errorMessage(e), tone: "error" });
+    } finally {
+      setChecking(null);
+    }
+  };
+
+  const checkEmail = async () => {
+    const value = form.email.trim();
+    if (!value) {
+      setEmailCheck({ ...UNCHECKED, message: "이메일을 입력해 주세요.", tone: "error" });
+      return;
+    }
+    setChecking("email");
+    try {
+      setEmailCheck(
+        (await isEmailAvailable(value))
+          ? { checkedValue: value, message: "사용할 수 있는 이메일이에요.", tone: "success" }
+          : { ...UNCHECKED, message: "이미 가입된 이메일이에요.", tone: "error" },
+      );
+    } catch (e) {
+      setEmailCheck({ ...UNCHECKED, message: errorMessage(e), tone: "error" });
+    } finally {
+      setChecking(null);
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError("");
+
+    if (form.password !== passwordConfirm) {
+      setFormError("비밀번호가 일치하지 않아요.");
+      return;
+    }
+    if (idCheck.checkedValue !== form.loginId.trim()) {
+      setFormError("아이디 중복확인을 해 주세요.");
+      return;
+    }
+    if (emailCheck.checkedValue !== form.email.trim()) {
+      setFormError("이메일 중복확인을 해 주세요.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await signup(form);
+      navigate("/login", { replace: true, state: { notice: "회원가입이 완료됐어요. 로그인해 주세요." } });
+    } catch (e) {
+      // 중복확인 뒤에 다른 사람이 먼저 가입한 경우
+      if (e instanceof ApiError && e.code === "DUPLICATE_LOGIN_ID") {
+        setIdCheck({ ...UNCHECKED, message: e.message, tone: "error" });
+      }
+      if (e instanceof ApiError && e.code === "DUPLICATE_EMAIL") {
+        setEmailCheck({ ...UNCHECKED, message: e.message, tone: "error" });
+      }
+      setFormError(errorMessage(e));
+      setSubmitting(false);
+    }
+  };
 
   return (
     <main className="flex-1 w-full px-lg py-xxl flex items-start justify-center">
@@ -47,7 +177,7 @@ export default function SignupPage() {
           <h1 className="font-headline text-headline text-ink">회원가입</h1>
         </div>
 
-        <form className="flex flex-col gap-xl">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-xl">
           {/* 1. 계정 정보: 로그인에 쓰는 값 */}
           <section className="flex flex-col gap-md">
             <h2 className="font-card text-card-title text-ink">계정 정보</h2>
@@ -56,15 +186,20 @@ export default function SignupPage() {
               id="signup-login-id"
               label="아이디"
               required
-              hint={
-                <p className="font-caption text-caption text-ink-muted">
-                  {idCheckMessage || "영문 소문자, 숫자 4~20자"}
-                </p>
-              }
+              hint={<CheckHint state={idCheck} fallback="영문 소문자, 숫자 4~20자" />}
             >
               <div className="flex gap-xs">
-                <input id="signup-login-id" type="text" required autoComplete="username" placeholder="아이디 입력" className={inputClass} />
-                <button type="button" onClick={() => setIdCheckMessage(PENDING_CHECK_MESSAGE)} className={sideButtonClass}>
+                <input
+                  id="signup-login-id"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  placeholder="아이디 입력"
+                  value={form.loginId}
+                  onChange={update("loginId")}
+                  className={inputClass}
+                />
+                <button type="button" onClick={checkLoginId} disabled={checking === "loginId"} className={sideButtonClass}>
                   중복확인
                 </button>
               </div>
@@ -82,8 +217,8 @@ export default function SignupPage() {
                 required
                 autoComplete="new-password"
                 placeholder="비밀번호 입력"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                value={form.password}
+                onChange={update("password")}
                 className={inputClass}
               />
             </Field>
@@ -117,37 +252,86 @@ export default function SignupPage() {
             <h2 className="font-card text-card-title text-ink">회원 정보</h2>
 
             <Field id="signup-name" label="이름" required>
-              <input id="signup-name" type="text" required autoComplete="name" placeholder="홍길동" className={inputClass} />
+              <input
+                id="signup-name"
+                type="text"
+                required
+                autoComplete="name"
+                placeholder="홍길동"
+                value={form.name}
+                onChange={update("name")}
+                className={inputClass}
+              />
             </Field>
 
-            <Field
-              id="signup-email"
-              label="이메일"
-              required
-              hint={emailCheckMessage && <p className="font-caption text-caption text-ink-muted">{emailCheckMessage}</p>}
-            >
+            <Field id="signup-email" label="이메일" required hint={<CheckHint state={emailCheck} />}>
               <div className="flex gap-xs">
-                <input id="signup-email" type="email" required autoComplete="email" placeholder="name@example.com" className={inputClass} />
-                <button type="button" onClick={() => setEmailCheckMessage(PENDING_CHECK_MESSAGE)} className={sideButtonClass}>
+                <input
+                  id="signup-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={form.email}
+                  onChange={update("email")}
+                  className={inputClass}
+                />
+                <button type="button" onClick={checkEmail} disabled={checking === "email"} className={sideButtonClass}>
                   중복확인
                 </button>
               </div>
             </Field>
 
             <Field id="signup-phone" label="연락처" required>
-              <input id="signup-phone" type="tel" required autoComplete="tel" placeholder="010-1234-5678" className={inputClass} />
+              <input
+                id="signup-phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                placeholder="010-1234-5678"
+                value={form.phone}
+                onChange={update("phone")}
+                className={inputClass}
+              />
             </Field>
 
             <Field id="signup-zip-code" label="주소" required>
               <div className="flex flex-col gap-xs">
                 <div className="flex gap-xs">
-                  <input id="signup-zip-code" type="text" required autoComplete="postal-code" placeholder="우편번호" className={`${inputClass} sm:max-w-40`} />
-                  <button type="button" className={sideButtonClass}>
+                  <input
+                    id="signup-zip-code"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    autoComplete="postal-code"
+                    placeholder="우편번호 (5자리)"
+                    value={form.zipCode}
+                    onChange={update("zipCode")}
+                    className={`${inputClass} sm:max-w-40`}
+                  />
+                  <button type="button" disabled title="준비 중이에요. 우편번호와 주소를 직접 입력해 주세요." className={sideButtonClass}>
                     주소 검색
                   </button>
                 </div>
-                <input type="text" required autoComplete="address-line1" aria-label="기본 주소" placeholder="기본 주소" className={inputClass} />
-                <input type="text" autoComplete="address-line2" aria-label="상세 주소" placeholder="상세 주소 (선택)" className={inputClass} />
+                <input
+                  type="text"
+                  required
+                  autoComplete="address-line1"
+                  aria-label="기본 주소"
+                  placeholder="기본 주소"
+                  value={form.address}
+                  onChange={update("address")}
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  autoComplete="address-line2"
+                  aria-label="상세 주소"
+                  placeholder="상세 주소 (선택)"
+                  value={form.addressDetail}
+                  onChange={update("addressDetail")}
+                  className={inputClass}
+                />
               </div>
             </Field>
           </section>
@@ -158,8 +342,19 @@ export default function SignupPage() {
               <input type="checkbox" required className="mt-xxs rounded-xs border-hairline text-primary focus:ring-primary" />
               <span className="font-body text-body-sm text-ink-muted">이용약관 및 개인정보 수집·이용에 동의합니다 (필수)</span>
             </label>
-            <button type="submit" className="w-full inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-12 rounded-md hover:opacity-90">
-              가입하기
+
+            {formError && (
+              <p role="alert" className="font-body text-body-sm text-semantic-error">
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-12 rounded-md hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {submitting ? "가입 중..." : "가입하기"}
             </button>
           </div>
         </form>

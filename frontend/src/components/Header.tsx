@@ -1,11 +1,7 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
+import { useAuth } from "../hooks/useAuth";
 import Logo from "./Logo";
-
-type HeaderProps = {
-  /** 로그인 여부. 인증 API가 생기기 전까지는 레이아웃에서 고정값을 넘긴다. */
-  loggedIn: boolean;
-};
 
 const menus = [
   { to: "/courses", label: "과정" },
@@ -35,9 +31,18 @@ function MenuBadge({ text }: { text: string }) {
   );
 }
 
-export default function Header({ loggedIn }: HeaderProps) {
+export default function Header() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const { loading, member, logout } = useAuth();
+  const navigate = useNavigate();
+  const loggedIn = member !== null;
+
+  const handleLogout = async () => {
+    close();
+    await logout();
+    navigate("/");
+  };
 
   return (
     <header className="sticky top-0 z-30">
@@ -86,18 +91,20 @@ export default function Header({ loggedIn }: HeaderProps) {
               <span className="material-symbols-outlined text-body-sm" aria-hidden="true">call</span>
               상담 010-8432-2077
             </a>
-            <div className="hidden md:flex items-center gap-sm">
+            {/* 로그인 상태를 확인하는 동안에는 버튼이 바뀌며 깜빡이지 않도록 감춘다 */}
+            <div className={`hidden md:flex items-center gap-sm ${loading ? "invisible" : ""}`}>
               {loggedIn ? (
                 <>
                   <NavLink to="/my" className={pillLinkClass}>
                     마이페이지
                   </NavLink>
-                  <Link
-                    to="/logout"
+                  <button
+                    type="button"
+                    onClick={handleLogout}
                     className="font-body text-body-sm text-ink-muted px-sm py-xs rounded-md hover:text-ink"
                   >
                     로그아웃
-                  </Link>
+                  </button>
                 </>
               ) : (
                 <>
@@ -146,9 +153,9 @@ export default function Header({ loggedIn }: HeaderProps) {
                     <Link to="/my" onClick={close} className="inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink min-h-10 rounded-md">
                       마이페이지
                     </Link>
-                    <Link to="/logout" onClick={close} className="inline-flex items-center justify-center font-button text-button text-ink-muted min-h-10 rounded-md">
+                    <button type="button" onClick={handleLogout} className="inline-flex items-center justify-center font-button text-button text-ink-muted min-h-10 rounded-md">
                       로그아웃
-                    </Link>
+                    </button>
                   </>
                 ) : (
                   <>
