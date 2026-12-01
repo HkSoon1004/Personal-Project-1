@@ -1,5 +1,8 @@
 # 배포
 
+- 프론트: https://careerfit-49z.pages.dev
+- 백엔드: https://careerfit-backend-kqt2.onrender.com (직접 접속할 일은 없다. 상태 확인은 `/api/health`)
+
 ```
 브라우저 ──▶ Cloudflare Pages (careerfit-49z.pages.dev)
               ├─ /api/**  ──▶ Pages Function(frontend/functions/api/[[path]].ts) ──▶ Render 백엔드 (Docker)

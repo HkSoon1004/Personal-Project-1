@@ -120,10 +120,10 @@ docker compose up -d
   - [x] 1차 ERD 확정 (2026-11-24, `docs/erd.md`, 결제·정원 처리 규칙은 `docs/db-design.md` 8장)
   - [x] Stitch 시안 14개 화면을 React 정적 페이지로 옮김 (2026-11-24, 데이터는 시안의 예시 값 그대로)
   - [x] 백엔드 기술 결정 (2026-11-24, `docs/backend-design.md`)
-- [ ] M1. 뼈대와 배포 파이프라인 (회원가입·로그인, Docker, GitHub Actions)
+- [x] M1. 뼈대와 배포 파이프라인 (회원가입·로그인, Docker, GitHub Actions) (2026-12-01, 배포 주소에서 로그인 동작 확인)
   - [x] 백엔드 뼈대 + 회원가입·중복확인·로그인·로그아웃·내 정보 API (2026-12-01, 메모리 저장소, 명세는 `docs/api.md`)
   - [x] 프론트 로그인·회원가입 화면을 API와 연결 (2026-12-01, Vite 프록시, 로그인 상태는 `/api/me`로 확인, 회원 화면은 `RequireLogin`으로 보호)
-  - [ ] Docker 이미지 + Render 배포 + Cloudflare에서 `/api` 프록시 (파일 준비 2026-12-01, 절차는 `docs/deploy.md`)
+  - [x] Docker 이미지 + Render 배포 + Cloudflare에서 `/api` 프록시 (2026-12-01, 백엔드 https://careerfit-backend-kqt2.onrender.com, 절차는 `docs/deploy.md`)
 - [ ] M2. 과정과 기수
 - [ ] M3. 지원과 심사
 - [ ] M4. 결제와 환불 (1차 완료)
