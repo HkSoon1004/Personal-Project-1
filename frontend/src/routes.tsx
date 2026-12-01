@@ -3,17 +3,18 @@ import AdminLayout from "./layouts/AdminLayout";
 import UserLayout from "./layouts/UserLayout";
 import ApplyDonePage from "./pages/ApplyDonePage";
 import ApplyPage from "./pages/ApplyPage";
-import AuthPage from "./pages/AuthPage";
 import CareerPage from "./pages/CareerPage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import CourseListPage from "./pages/CourseListPage";
 import HomePage from "./pages/HomePage";
 import LibraryPage from "./pages/LibraryPage";
+import LoginPage from "./pages/LoginPage";
 import MyPage from "./pages/MyPage";
 import NaeilCardPage from "./pages/NaeilCardPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import PaymentPage from "./pages/PaymentPage";
 import PaymentResultPage from "./pages/PaymentResultPage";
+import SignupPage from "./pages/SignupPage";
 import AdminApplicationsPage from "./pages/admin/AdminApplicationsPage";
 import AdminCohortsPage from "./pages/admin/AdminCohortsPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
@@ -30,8 +31,8 @@ export const routes: RouteObject[] = [
       { path: "/", element: <HomePage /> }, // U-01
       { path: "/courses", element: <CourseListPage /> }, // U-02
       { path: "/courses/:courseId", element: <CourseDetailPage /> }, // U-03
-      { path: "/login", element: <AuthPage /> }, // U-04
-      { path: "/signup", element: <AuthPage /> }, // U-04
+      { path: "/login", element: <LoginPage /> }, // U-04
+      { path: "/signup", element: <SignupPage /> }, // U-04
       { path: "/career", element: <CareerPage /> }, // U-11
       { path: "/library", element: <LibraryPage /> }, // U-12
       { path: "/naeil-card", element: <NaeilCardPage /> }, // U-13

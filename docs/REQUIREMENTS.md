@@ -49,10 +49,10 @@
 
 | ID | 단계 | 요구사항 |
 | --- | --- | --- |
-| FR-MEM-01 | 1차 | 이메일, 비밀번호, 이름, 연락처로 회원가입한다. 이메일은 중복될 수 없다 |
+| FR-MEM-01 | 1차 | 아이디, 비밀번호, 이메일, 이름, 연락처, 주소로 회원가입한다. 아이디와 이메일은 각각 중복될 수 없고, 가입 전에 중복확인을 할 수 있다 |
 | FR-MEM-02 | 1차 | 비밀번호는 BCrypt로 암호화해 저장한다 |
-| FR-MEM-03 | 1차 | 이메일과 비밀번호로 로그인·로그아웃한다 |
-| FR-MEM-04 | 1차 | 이름과 연락처를 수정할 수 있다 |
+| FR-MEM-03 | 1차 | 아이디와 비밀번호로 로그인·로그아웃한다 |
+| FR-MEM-04 | 1차 | 이름, 연락처, 주소를 수정할 수 있다 |
 
 ### 3.2 과정·기수 조회 (CRS)
 
@@ -263,7 +263,7 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 
 | 테이블 | 주요 컬럼 | 제약·메모 |
 | --- | --- | --- |
-| `member` | id, email, password_hash, name, phone, role | email UK |
+| `member` | id, login_id, email, password_hash, name, phone, zip_code, address, address_detail, role | login_id UK, email UK |
 | `course` | id, title, category, summary, description, curriculum, target_audience, faq, thumbnail_url, is_public | category: BACKEND / FRONTEND / DESIGN / PM |
 | `cohort` | id, course_id, generation, recruit_start_at, recruit_end_at, start_date, end_date, capacity, min_capacity, reserved_count, price, funding_type, status | (course_id, generation) UK |
 | `application` | id, member_id, cohort_id, status, answers(JSON), payment_due_at, payment_reminder_sent_at, reviewed_at | (member_id, cohort_id) UK. 지원 시각은 created_at |
@@ -289,6 +289,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | 메서드 | 경로 | 설명 | 권한 | 관련 요구사항 |
 | --- | --- | --- | --- | --- |
 | POST | `/api/auth/signup` | 회원가입 | 비회원 | FR-MEM-01 |
+| GET | `/api/auth/check-login-id?loginId=` | 아이디 중복확인 | 비회원 | FR-MEM-01 |
+| GET | `/api/auth/check-email?email=` | 이메일 중복확인 | 비회원 | FR-MEM-01 |
 | POST | `/api/auth/login` | 로그인 (세션 쿠키 발급) | 비회원 | FR-MEM-03 |
 | POST | `/api/auth/logout` | 로그아웃 (세션 삭제) | USER | FR-MEM-03 |
 | GET | `/api/me` | 내 정보 조회 (프론트의 로그인 상태 확인용) | USER | FR-MEM-03 |
@@ -316,10 +318,11 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | --- | --- | --- |
 | `INVALID_INPUT` | 400 | 요청 값 형식·필수값 오류 |
 | `UNAUTHORIZED` | 401 | 로그인 필요 (세션 없음·만료) |
-| `LOGIN_FAILED` | 401 | 이메일 또는 비밀번호 불일치 |
+| `LOGIN_FAILED` | 401 | 아이디 또는 비밀번호 불일치 |
 | `FORBIDDEN` | 403 | 권한 없음 (관리자 API 등) |
 | `NOT_FOUND` | 404 | 대상 없음 |
 | `INTERNAL_ERROR` | 500 | 서버 내부 오류 (상세 내용은 로그에만 남긴다) |
+| `DUPLICATE_LOGIN_ID` | 409 | 이미 사용 중인 아이디 |
 | `DUPLICATE_EMAIL` | 409 | 이미 가입된 이메일 |
 | `COHORT_NOT_RECRUITING` | 400 | 모집 중이 아닌 기수 |
 | `DUPLICATE_APPLICATION` | 409 | 같은 기수에 이미 지원 |

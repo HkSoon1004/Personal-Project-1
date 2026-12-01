@@ -19,10 +19,14 @@ erDiagram
 
     MEMBER {
         bigint id PK
+        varchar login_id UK
         varchar email UK
         varchar password_hash
         varchar name
         varchar phone
+        varchar zip_code
+        varchar address
+        varchar address_detail
         varchar role
     }
     COURSE {
@@ -98,10 +102,14 @@ erDiagram
 | 컬럼 | 타입 | NULL | 설명 |
 | --- | --- | --- | --- |
 | id | BIGINT AUTO_INCREMENT | N | PK |
-| email | VARCHAR(255) | N | 로그인 ID. `uk_member_email` |
+| login_id | VARCHAR(20) | N | 로그인 아이디. 영문 소문자·숫자 4~20자. `uk_member_login_id` |
+| email | VARCHAR(255) | N | 연락용 이메일. `uk_member_email` |
 | password_hash | VARCHAR(60) | N | BCrypt 해시(항상 60자). 원문 비밀번호는 저장하지 않는다 |
 | name | VARCHAR(50) | N | |
 | phone | VARCHAR(20) | N | 숫자만 저장 (예: `01012345678`) |
+| zip_code | VARCHAR(10) | N | 우편번호 (5자리) |
+| address | VARCHAR(255) | N | 기본 주소 (도로명) |
+| address_detail | VARCHAR(255) | Y | 상세 주소 (동·호수 등, 선택) |
 | role | VARCHAR(30) | N | `USER` / `ADMIN` |
 
 ### 1.2 course (과정)
