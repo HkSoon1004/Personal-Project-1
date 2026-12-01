@@ -1,12 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { isEmailAvailable, isLoginIdAvailable, signup, type SignupInput } from "../api/auth";
 import { ApiError, errorMessage } from "../api/client";
+import AddressSearchDialog from "../components/AddressSearchDialog";
+import { loadPostcode, toAddress, type PostcodeResult } from "../hooks/postcode";
 import { useAuth } from "../hooks/useAuth";
 
 // U-04 회원가입. 원본 시안: docs/design/stitch/u_04_login_signup/code.html
 // 입력값 규칙은 서버(docs/api.md "입력값 규칙")가 최종으로 검사하고, 틀리면 서버가 보낸 문구를 그대로 보여준다.
-// 주소 검색은 아직 연결하지 않아 우편번호와 주소를 직접 입력한다.
+// 주소는 카카오 우편번호 서비스로 검색한다. 서비스를 불러오지 못하면 직접 입력할 수 있도록 입력 칸은 열어 둔다.
 const inputClass =
   "w-full bg-surface-1 border border-hairline rounded-md px-sm py-sm min-h-11 font-body text-body text-ink placeholder:text-ink-muted focus:border-ink focus:ring-0";
 const sideButtonClass =
@@ -80,10 +82,24 @@ export default function SignupPage() {
   const [checking, setChecking] = useState<"loginId" | "email" | null>(null);
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [addressSearchOpen, setAddressSearchOpen] = useState(false);
+  const addressDetailRef = useRef<HTMLInputElement>(null);
+
+  // 주소 검색 버튼을 누르기 전에 스크립트를 미리 받아 두어 검색 창이 빨리 뜨게 한다.
+  // 실패해도 버튼을 누를 때 다시 시도하므로 여기서는 무시한다.
+  useEffect(() => {
+    loadPostcode().catch(() => {});
+  }, []);
 
   if (member) {
     return <Navigate to="/" replace />;
   }
+
+  /** 주소 검색에서 고른 주소를 채우고, 상세 주소를 바로 입력할 수 있게 커서를 옮긴다. */
+  const handleAddressSelect = (data: PostcodeResult) => {
+    setForm((prev) => ({ ...prev, zipCode: data.zonecode, address: toAddress(data) }));
+    setTimeout(() => addressDetailRef.current?.focus());
+  };
 
   const passwordMismatch = passwordConfirm.length > 0 && form.password !== passwordConfirm;
 
@@ -309,7 +325,7 @@ export default function SignupPage() {
                     onChange={update("zipCode")}
                     className={`${inputClass} sm:max-w-40`}
                   />
-                  <button type="button" disabled title="준비 중이에요. 우편번호와 주소를 직접 입력해 주세요." className={sideButtonClass}>
+                  <button type="button" onClick={() => setAddressSearchOpen(true)} className={sideButtonClass}>
                     주소 검색
                   </button>
                 </div>
@@ -324,6 +340,7 @@ export default function SignupPage() {
                   className={inputClass}
                 />
                 <input
+                  ref={addressDetailRef}
                   type="text"
                   autoComplete="address-line2"
                   aria-label="상세 주소"
@@ -364,6 +381,10 @@ export default function SignupPage() {
           <Link to="/login" className="text-ink underline underline-offset-4">로그인</Link>
         </p>
       </section>
+
+      {addressSearchOpen && (
+        <AddressSearchDialog onSelect={handleAddressSelect} onClose={() => setAddressSearchOpen(false)} />
+      )}
     </main>
   );
 }
