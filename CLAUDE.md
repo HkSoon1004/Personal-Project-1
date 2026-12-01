@@ -119,6 +119,9 @@ docker compose up -d
   - [x] Stitch 시안 14개 화면을 React 정적 페이지로 옮김 (2026-11-24, 데이터는 시안의 예시 값 그대로)
   - [x] 백엔드 기술 결정 (2026-11-24, `docs/backend-design.md`)
 - [ ] M1. 뼈대와 배포 파이프라인 (회원가입·로그인, Docker, GitHub Actions)
+  - [x] 백엔드 뼈대 + 회원가입·중복확인·로그인·로그아웃·내 정보 API (2026-12-01, 메모리 저장소, 명세는 `docs/api.md`)
+  - [ ] 프론트 로그인·회원가입 화면을 API와 연결 (Vite 프록시)
+  - [ ] Docker 이미지 + Render 배포 + Cloudflare에서 `/api` 프록시
 - [ ] M2. 과정과 기수
 - [ ] M3. 지원과 심사
 - [ ] M4. 결제와 환불 (1차 완료)

@@ -26,7 +26,11 @@ DB 관련 내용은 [`db-design.md`](db-design.md), 테이블은 [`erd.md`](erd.
 | 빌드 | Gradle (`application` 플러그인) | `./gradlew run`으로 실행, `installDist`로 배포 묶음 생성 |
 | 테스트 | JUnit 5, AssertJ, Testcontainers | API 테스트는 실제 서버를 임의 포트로 띄우고 `HttpClient`로 호출 |
 
-라이브러리 버전과 기본 패키지 이름은 `backend/` 프로젝트를 만들 때 정한다.
+기본 패키지는 `com.careerfit`, 빌드는 Gradle 9.9.1(Kotlin DSL, `backend/build.gradle.kts`)이다. (2026-12-01)
+라이브러리 버전은 `build.gradle.kts`에 적는다. HikariCP·Flyway·MySQL 드라이버는 DB를 붙일 때 추가한다.
+
+DB를 붙이기 전까지 저장소는 **인터페이스 + 메모리 구현**(`InMemoryMemberRepository` 등)을 쓴다.
+서버를 재시작하면 데이터가 사라진다. DB를 붙일 때 `Application.start`에서 JDBC 구현으로 바꿔 끼운다.
 
 ## 2. 요청 처리 흐름
 
@@ -109,6 +113,5 @@ Spring용 문서 도구(springdoc)를 쓰지 않으므로 API 명세는 문서�
 
 ## 6. 미정 사항
 
-- 기본 패키지 이름, 라이브러리 버전 (`backend/` 생성 시)
 - 메일 발송 방식 (M4)
 - 운영 환경에서 프론트·API를 한 도메인으로 묶는 방법 (M1 배포)

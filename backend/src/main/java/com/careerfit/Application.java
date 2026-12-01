@@ -1,0 +1,86 @@
+package com.careerfit;
+
+import com.careerfit.global.auth.BcryptPasswordHasher;
+import com.careerfit.global.auth.InMemoryLoginSessionRepository;
+import com.careerfit.global.auth.LoginSessionRepository;
+import com.careerfit.global.auth.PasswordHasher;
+import com.careerfit.global.auth.SessionCookies;
+import com.careerfit.global.config.AppConfig;
+import com.careerfit.global.http.ApiHttpHandler;
+import com.careerfit.global.http.ApiServer;
+import com.careerfit.global.http.Router;
+import com.careerfit.global.json.ObjectMappers;
+import com.careerfit.global.time.Clocks;
+import com.careerfit.member.controller.AuthController;
+import com.careerfit.member.controller.MemberController;
+import com.careerfit.member.repository.InMemoryMemberRepository;
+import com.careerfit.member.repository.MemberRepository;
+import com.careerfit.member.service.AuthService;
+import com.careerfit.member.service.MemberService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.time.Clock;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * 시작점. 설정 읽기 → 객체 만들어 생성자로 연결 → 서버 시작.
+ * Spring의 DI 컨테이너가 하던 "객체 연결"을 여기서 직접 한다.
+ */
+public final class Application {
+
+    private static final Logger log = LoggerFactory.getLogger(Application.class);
+
+    private Application() {
+    }
+
+    public static void main(String[] args) throws IOException {
+        AppConfig config = AppConfig.fromEnv();
+        ApiServer server = start(config, Clocks.seoul(), new BcryptPasswordHasher(BcryptPasswordHasher.DEFAULT_COST));
+        Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
+        log.info("서버 시작: http://localhost:{}", server.port());
+    }
+
+    /** 테스트도 같은 연결 코드로 서버를 띄운다 (임의 포트, 고정된 시계, 빠른 해시). */
+    public static ApiServer start(AppConfig config, Clock clock, PasswordHasher passwordHasher) throws IOException {
+        ObjectMapper objectMapper = ObjectMappers.create();
+
+        // 저장소: DB를 붙이면 JDBC 구현으로 바꾼다.
+        MemberRepository memberRepository = new InMemoryMemberRepository();
+        LoginSessionRepository sessionRepository = new InMemoryLoginSessionRepository();
+
+        // 서비스
+        MemberService memberService = new MemberService(memberRepository, passwordHasher, clock);
+        AuthService authService = new AuthService(memberRepository, sessionRepository, passwordHasher, clock);
+
+        // 컨트롤러 → 경로 등록
+        Router router = new Router();
+        new AuthController(memberService, authService, new SessionCookies(config.cookieSecure())).registerRoutes(router);
+        new MemberController(memberService).registerRoutes(router);
+
+        ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
+        scheduleExpiredSessionCleanup(server, authService);
+        server.start();
+        return server;
+    }
+
+    /** 만료된 세션을 1시간마다 지운다. */
+    private static void scheduleExpiredSessionCleanup(ApiServer server, AuthService authService) {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleAtFixedRate(() -> {
+            try {
+                int deleted = authService.deleteExpiredSessions();
+                if (deleted > 0) {
+                    log.info("만료 세션 {}개 삭제", deleted);
+                }
+            } catch (Exception e) {
+                // 예외가 밖으로 나가면 이후 실행이 모두 멈추므로 여기서 잡는다.
+                log.error("만료 세션 정리 실패", e);
+            }
+        }, 1, 1, TimeUnit.HOURS);
+        server.onStop(scheduler::shutdownNow);
+    }
+}
