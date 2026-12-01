@@ -7,7 +7,7 @@ Spring/JPA 없이 **JDBC로 SQL을 직접 작성**하는 것을 전제로 한다
 
 | 항목 | 선택 | 비고 |
 | --- | --- | --- |
-| DB | MySQL 8 | 로컬은 Docker(`docker compose up -d`), 운영은 AWS RDS |
+| DB | MySQL 8 | 로컬은 Docker(`docker compose up -d`), 운영은 외부 MySQL 서비스(Render가 MySQL을 제공하지 않음, 서비스는 미정) |
 | DB 접근 | JDBC (`java.sql`) | ORM을 쓰지 않는다 |
 | 드라이버 | MySQL Connector/J | |
 | 커넥션 풀 | HikariCP | 요청마다 연결을 새로 만들지 않는다 |

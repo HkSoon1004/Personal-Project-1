@@ -21,7 +21,7 @@
 | 캐시·락 | Redis (2차부터) |
 | 프론트엔드 | React 19, Vite, TypeScript, React Router, Tailwind CSS v3 (디자인 토큰은 Stitch 시안에서 가져옴), TanStack Query (API 연동 시 추가) |
 | 결제 | PG사 테스트 모드 (예: 토스페이먼츠) |
-| 배포 | 프론트엔드: **Cloudflare Pages** (GitHub `main` push 시 자동 배포, Root Directory `frontend`, 출력 `dist`. 2026-11-30 Vercel 계정 정지로 변경, `frontend/vercel.json`은 Vercel 복귀 대비용) / 백엔드: Docker, GitHub Actions, AWS(EC2/RDS/S3) 예정 |
+| 배포 | 프론트엔드: **Cloudflare Pages** (GitHub `main` push 시 자동 배포, Root Directory `frontend`, 출력 `dist`. 2026-11-30 Vercel 계정 정지로 변경, `frontend/vercel.json`은 Vercel 복귀 대비용) / 백엔드: **Render** (Docker, 2026-12-01 결정), 운영 DB는 외부 MySQL 서비스(미정) |
 | 문서·테스트 | API 명세는 `docs/api.md`에 직접 작성, JUnit 5, AssertJ, Testcontainers, k6 |
 
 ## 저장소 구조 (예정)
