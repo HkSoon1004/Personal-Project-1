@@ -1,0 +1,69 @@
+# 배포
+
+```
+브라우저 ──▶ Cloudflare Pages (careerfit-49z.pages.dev)
+              ├─ /api/**  ──▶ Pages Function(frontend/functions/api/[[path]].ts) ──▶ Render 백엔드 (Docker)
+              └─ 나머지    ──▶ 프론트 정적 파일 (frontend/dist)
+```
+
+- 브라우저는 항상 `pages.dev` 주소 하나와만 통신한다. 그래서 세션 쿠키(SameSite=Lax)가 그대로 오가고 CORS 설정이 필요 없다.
+- `main`에 push하면 두 곳이 각각 자동 배포한다.
+  - Cloudflare Pages: 프론트 빌드 (설정은 아래 "프론트엔드")
+  - Render: GitHub Actions(`backend-ci`) 테스트가 통과하면 `backend/Dockerfile`로 이미지를 만들어 실행
+
+## 백엔드 (Render)
+
+### 처음 한 번 설정
+
+1. https://render.com 에 GitHub 계정으로 가입한다. (무료 Web Service는 카드 등록 없이 쓸 수 있다)
+2. **New → Web Service** → GitHub 저장소 연결 → `Personal-Project-1` 선택
+3. 설정값
+
+   | 항목 | 값 |
+   | --- | --- |
+   | Name | `careerfit-backend` (주소가 `https://careerfit-backend.onrender.com`이 된다. 이미 쓰이면 뒤에 글자가 붙는다) |
+   | Language | Docker |
+   | Branch | `main` |
+   | Region | Singapore (한국과 가장 가깝다) |
+   | Root Directory | `backend` |
+   | Dockerfile Path | `./Dockerfile` (Root Directory 기준) |
+   | Instance Type | Free |
+   | Environment Variables | `COOKIE_SECURE` = `true` |
+   | Health Check Path | `/api/health` (Advanced) |
+   | Auto-Deploy | After CI Checks Pass |
+
+4. 배포가 끝나면 `https://<서비스 주소>/api/health`가 `{"status":"ok"}`를 돌려주는지 확인한다.
+
+### 환경 변수
+
+| 이름 | 값 | 설명 |
+| --- | --- | --- |
+| `PORT` | (Render가 자동으로 넣음) | 서버가 이 포트로 뜬다 |
+| `COOKIE_SECURE` | `true` | 세션 쿠키를 HTTPS에서만 보낸다 |
+
+DB를 붙이면 DB 주소·비밀번호를 여기에 추가한다. 비밀 값은 코드나 저장소에 넣지 않는다.
+
+### 무료 요금제에서 알아둘 점
+
+- 15분 동안 요청이 없으면 서버가 잠든다. 다음 첫 요청은 깨어나는 데 1분 가까이 걸릴 수 있다.
+- 아직 메모리 저장소라서 서버가 재시작·재배포되거나 잠들면 회원과 세션이 모두 사라진다. (DB를 붙이면 해결)
+- 메모리 512MB. JVM이 그 안에서 돌도록 Dockerfile의 `JAVA_OPTS`에서 제한한다.
+
+## 프론트엔드 (Cloudflare Pages)
+
+| 항목 | 값 |
+| --- | --- |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Build output | `dist` |
+| 환경 변수 | `NODE_VERSION` = `22`, `BACKEND_ORIGIN` = Render 백엔드 주소 (예: `https://careerfit-backend.onrender.com`, 끝에 `/` 없이) |
+
+- `BACKEND_ORIGIN`은 Pages Function이 읽는다. 바꾼 뒤에는 다시 배포해야 반영된다.
+- `BACKEND_ORIGIN`이 없으면 `/api/**`는 `503`과 안내 문구를 돌려준다.
+
+## 로컬에서 같은 구성으로 실행
+
+```bash
+cd backend && ./gradlew run      # 8080
+cd frontend && npm run dev       # 5173, /api는 Vite 프록시가 8080으로 넘긴다
+```

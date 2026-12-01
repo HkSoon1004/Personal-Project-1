@@ -77,9 +77,8 @@ HttpServer
 쿠키 인증은 프론트와 API가 **같은 출처(도메인·포트)**일 때 가장 단순하다. 그래서 CORS 설정 없이 다음처럼 맞춘다.
 
 - **로컬 개발:** Vite 개발 서버(5173)가 `/api` 요청을 백엔드(8080)로 넘긴다. (`vite.config.ts`의 `server.proxy`)
-- **운영:** 한 도메인 아래에서 `/api/**`는 백엔드로, 나머지는 프론트 정적 파일로 보낸다. 구체적인 구성은 배포 단계(M1)에서 정한다.
-  - 프론트엔드는 Cloudflare Pages에 배포한다 (2026-11-30). 백엔드를 배포하면 Pages Functions(`frontend/functions/api/[[path]].ts`)로
-    `/api/**` 요청을 백엔드에 전달해, 브라우저 입장에서 같은 출처로 보이게 하는 방안을 우선 검토한다.
+- **운영:** Cloudflare Pages Function(`frontend/functions/api/[[path]].ts`)이 `/api/**` 요청을 Render의 백엔드로 전달한다.
+  브라우저 입장에서는 `pages.dev` 한 출처로 보인다. (2026-12-01 결정, 구성은 [`deploy.md`](deploy.md))
 
 ## 4. 패키지 구조
 
@@ -114,4 +113,3 @@ Spring용 문서 도구(springdoc)를 쓰지 않으므로 API 명세는 문서�
 ## 6. 미정 사항
 
 - 메일 발송 방식 (M4)
-- 운영 환경에서 프론트·API를 한 도메인으로 묶는 방법 (M1 배포)
