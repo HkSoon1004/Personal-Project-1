@@ -1,0 +1,6 @@
+# 이미지 빌드에 필요 없는 로컬 파일은 보내지 않는다.
+.gradle
+build
+.idea
+*.iml
+.env

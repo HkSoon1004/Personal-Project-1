@@ -1,0 +1,35 @@
+# 백엔드 테스트 자동 실행.
+# main에 push하거나 PR을 올리면 GitHub 서버에서 ./gradlew test를 돌린다.
+# Render는 "Auto-Deploy: After CI Checks Pass"로 설정해 테스트가 통과한 커밋만 배포한다.
+name: backend-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Gradle과 의존성 내려받은 것을 캐시해 다음 실행을 빠르게 한다.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test
+        run: ./gradlew test

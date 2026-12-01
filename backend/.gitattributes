@@ -1,0 +1,3 @@
+# gradlew는 Linux(Docker, GitHub Actions)에서 실행되므로 Windows에서도 줄바꿈을 LF로 유지한다.
+gradlew text eol=lf
+*.bat text eol=crlf

@@ -158,6 +158,14 @@ class AuthApiTest {
     }
 
     @Test
+    void 헬스_체크는_로그인_없이_200() throws Exception {
+        HttpResponse<String> response = get("/api/health", null);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(JSON.readTree(response.body()).get("status").asText()).isEqualTo("ok");
+    }
+
+    @Test
     void 없는_경로는_404_NOT_FOUND() throws Exception {
         assertError(get("/api/nothing", null), 404, "NOT_FOUND");
     }

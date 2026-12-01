@@ -6,8 +6,10 @@ import com.careerfit.global.auth.LoginSessionRepository;
 import com.careerfit.global.auth.PasswordHasher;
 import com.careerfit.global.auth.SessionCookies;
 import com.careerfit.global.config.AppConfig;
+import com.careerfit.global.http.Access;
 import com.careerfit.global.http.ApiHttpHandler;
 import com.careerfit.global.http.ApiServer;
+import com.careerfit.global.http.Response;
 import com.careerfit.global.http.Router;
 import com.careerfit.global.json.ObjectMappers;
 import com.careerfit.global.time.Clocks;
@@ -20,6 +22,7 @@ import com.careerfit.member.service.MemberService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Clock;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +61,8 @@ public final class Application {
 
         // 컨트롤러 → 경로 등록
         Router router = new Router();
+        // 배포 환경(Render)이 서버가 살아 있는지 확인하는 주소
+        router.get("/api/health", Access.PUBLIC, request -> Response.ok(Map.of("status", "ok")));
         new AuthController(memberService, authService, new SessionCookies(config.cookieSecure())).registerRoutes(router);
         new MemberController(memberService).registerRoutes(router);
 
