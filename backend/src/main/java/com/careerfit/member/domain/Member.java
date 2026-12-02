@@ -46,6 +46,15 @@ public class Member {
                 Role.USER, now, now);
     }
 
+    /**
+     * 서버 시작 시 환경 변수로 만드는 관리자. 권한은 ADMIN이다.
+     * 관리자는 지원·결제를 하지 않으므로 연락처·주소는 의미 없는 고정값으로 채운다. (DB의 NOT NULL 컬럼을 채우기 위함)
+     */
+    public static Member admin(String loginId, String passwordHash, LocalDateTime now) {
+        return new Member(null, loginId, loginId + "@admin.careerfit.local", passwordHash, "관리자", "00000000000",
+                "00000", "관리자 계정", null, Role.ADMIN, now, now);
+    }
+
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Member withId(long id) {
         return new Member(id, loginId, email, passwordHash, name, phone, zipCode, address, addressDetail,

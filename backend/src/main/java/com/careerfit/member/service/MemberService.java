@@ -48,6 +48,21 @@ public class MemberService {
         return MemberResponse.from(memberRepository.save(member));
     }
 
+    /**
+     * 관리자 계정이 없으면 만든다. 이미 같은 아이디가 있으면 아무것도 하지 않고 false를 돌려준다.
+     * (지금은 메모리 저장소라 서버를 켤 때마다 새로 만들지만, DB를 붙이면 처음 한 번만 만들어진다)
+     * 아이디·비밀번호는 회원가입과 같은 규칙으로 검사하고, 규칙에 맞지 않으면 INVALID_INPUT을 던져 서버 시작을 멈춘다.
+     */
+    public boolean createAdminIfAbsent(String loginId, String password) {
+        String validLoginId = MemberFields.loginId(loginId);
+        String validPassword = MemberFields.password(password);
+        if (memberRepository.existsByLoginId(validLoginId)) {
+            return false;
+        }
+        memberRepository.save(Member.admin(validLoginId, passwordHasher.hash(validPassword), LocalDateTime.now(clock)));
+        return true;
+    }
+
     public boolean isLoginIdAvailable(String loginId) {
         return !memberRepository.existsByLoginId(MemberFields.loginId(loginId));
     }

@@ -68,6 +68,7 @@ public final class Application {
         MemberService memberService = new MemberService(memberRepository, passwordHasher, clock);
         AuthService authService = new AuthService(memberRepository, sessionRepository, passwordHasher, clock);
         CourseService courseService = new CourseService(courseRepository, cohortRepository);
+        createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
         Router router = new Router();
@@ -81,6 +82,16 @@ public final class Application {
         scheduleExpiredSessionCleanup(server, authService);
         server.start();
         return server;
+    }
+
+    /** 환경 변수(ADMIN_LOGIN_ID, ADMIN_PASSWORD)가 있으면 관리자 계정을 만든다. 비밀번호는 로그에 남기지 않는다. */
+    private static void createAdmin(AppConfig config, MemberService memberService) {
+        if (config.admin() == null) {
+            log.info("관리자 환경 변수가 없어 관리자 계정을 만들지 않음");
+            return;
+        }
+        boolean created = memberService.createAdminIfAbsent(config.admin().loginId(), config.admin().password());
+        log.info(created ? "관리자 계정 생성: {}" : "관리자 계정이 이미 있음: {}", config.admin().loginId());
     }
 
     /** 만료된 세션을 1시간마다 지운다. */

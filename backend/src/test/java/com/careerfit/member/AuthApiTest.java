@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.careerfit.Application;
 import com.careerfit.global.auth.BcryptPasswordHasher;
+import com.careerfit.global.config.AdminAccount;
 import com.careerfit.global.config.AppConfig;
 import com.careerfit.global.http.ApiServer;
 import com.careerfit.global.json.ObjectMappers;
@@ -155,6 +156,19 @@ class AuthApiTest {
         assertThat(logout.statusCode()).isEqualTo(204);
         assertThat(logout.headers().firstValue("Set-Cookie").orElseThrow()).contains("Max-Age=0");
         assertError(get("/api/me", cookie), 401, "UNAUTHORIZED");
+    }
+
+    @Test
+    void 관리자_환경_변수가_있으면_서버_시작_시_관리자로_로그인할_수_있다() throws Exception {
+        server.stop();
+        server = Application.start(new AppConfig(0, false, new AdminAccount("admin", "admin1234")),
+                Clocks.seoul(), new BcryptPasswordHasher(4));
+
+        HttpResponse<String> login = post("/api/auth/login", Map.of("loginId", "admin", "password", "admin1234"), null);
+
+        assertThat(login.statusCode()).isEqualTo(200);
+        String cookie = cookieHeader(login.headers().firstValue("Set-Cookie").orElseThrow());
+        assertThat(JSON.readTree(get("/api/me", cookie).body()).get("role").asText()).isEqualTo("ADMIN");
     }
 
     @Test
