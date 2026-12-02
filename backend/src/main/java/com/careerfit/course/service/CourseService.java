@@ -5,7 +5,9 @@ import com.careerfit.cohort.dto.CohortResponse;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
+import com.careerfit.course.dto.CohortWithCourseResponse;
 import com.careerfit.course.dto.CourseDetailResponse;
+import com.careerfit.course.dto.CourseRef;
 import com.careerfit.course.dto.CourseSummaryResponse;
 import com.careerfit.course.repository.CourseRepository;
 import com.careerfit.global.error.BusinessException;
@@ -56,5 +58,15 @@ public class CourseService {
                 .map(CohortResponse::from)
                 .toList();
         return CourseDetailResponse.of(course, cohorts);
+    }
+
+    /** 기수 하나와 그 과정 (U-05 지원서 작성 화면). 없거나 비공개 과정의 기수면 404 NOT_FOUND. */
+    public CohortWithCourseResponse getPublicCohort(long cohortId) {
+        Cohort cohort = cohortRepository.findById(cohortId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "기수를 찾을 수 없습니다."));
+        Course course = courseRepository.findById(cohort.getCourseId())
+                .filter(Course::isPublic)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "기수를 찾을 수 없습니다."));
+        return new CohortWithCourseResponse(CourseRef.from(course), CohortResponse.from(cohort));
     }
 }

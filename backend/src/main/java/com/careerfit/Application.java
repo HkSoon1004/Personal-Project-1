@@ -1,5 +1,9 @@
 package com.careerfit;
 
+import com.careerfit.application.controller.ApplicationController;
+import com.careerfit.application.repository.ApplicationRepository;
+import com.careerfit.application.repository.InMemoryApplicationRepository;
+import com.careerfit.application.service.ApplicationService;
 import com.careerfit.cohort.controller.AdminCohortController;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
@@ -66,6 +70,7 @@ public final class Application {
         LoginSessionRepository sessionRepository = new InMemoryLoginSessionRepository();
         CourseRepository courseRepository = new InMemoryCourseRepository();
         CohortRepository cohortRepository = new InMemoryCohortRepository();
+        ApplicationRepository applicationRepository = new InMemoryApplicationRepository();
         SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
@@ -74,6 +79,8 @@ public final class Application {
         CourseService courseService = new CourseService(courseRepository, cohortRepository);
         AdminCourseService adminCourseService = new AdminCourseService(courseRepository, cohortRepository);
         AdminCohortService adminCohortService = new AdminCohortService(cohortRepository, courseRepository);
+        ApplicationService applicationService =
+                new ApplicationService(applicationRepository, cohortRepository, courseRepository, clock);
         createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
@@ -85,6 +92,7 @@ public final class Application {
         new CourseController(courseService).registerRoutes(router);
         new AdminCourseController(adminCourseService).registerRoutes(router);
         new AdminCohortController(adminCohortService).registerRoutes(router);
+        new ApplicationController(applicationService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

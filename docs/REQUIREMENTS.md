@@ -299,7 +299,9 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | GET | `/api/courses?category=` | 과정 목록 | 모두 | FR-CRS-01 |
 | GET | `/api/courses/{courseId}` | 과정 상세 + 기수 목록 | 모두 | FR-CRS-03 |
 | POST | `/api/cohorts/{cohortId}/applications` | 지원서 제출 | USER | FR-APP-01 |
+| GET | `/api/cohorts/{cohortId}` | 기수 하나 + 과정 (지원서 작성 화면) | 모두 | FR-APP-01 |
 | GET | `/api/me/applications` | 내 지원 현황 | USER | FR-APP-04 |
+| GET | `/api/applications/{applicationId}` | 지원서 하나 (지원 완료 화면) | USER | FR-APP-04 |
 | DELETE | `/api/applications/{applicationId}` | 지원 취소 | USER | FR-APP-03 |
 | POST | `/api/applications/{applicationId}/payments` | 결제 준비(선점) | USER | FR-PAY-02 |
 | POST | `/api/payments/confirm` | 결제 승인 | USER | FR-PAY-04 |

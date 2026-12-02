@@ -193,6 +193,97 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 }
 ```
 
+### GET `/api/cohorts/{cohortId}` 기수 하나 + 과정 (U-05)
+
+지원서 작성 화면 위쪽의 요약에 쓴다. `200 OK`. 없거나 비공개 과정의 기수는 `404 NOT_FOUND`
+
+```json
+{
+  "course": { "id": 1, "title": "백엔드 자바 스프링 부트캠프", "category": "BACKEND" },
+  "cohort": { /* 목록 응답의 기수와 같은 형식 */ }
+}
+```
+
+## 지원서 (FR-APP)
+
+- 로그인한 회원만 쓸 수 있다. 비로그인은 `401 UNAUTHORIZED`
+- 지원서 상태는 `REQUIREMENTS.md` 5장 상태 머신을 따른다. 허용되지 않은 전이는 `400 INVALID_APPLICATION_STATUS`
+
+  | status | 화면 표시 |
+  | --- | --- |
+  | `SUBMITTED` | 심사중 |
+  | `ACCEPTED` | 합격·결제대기 (`paymentDueAt`까지 결제) |
+  | `CONFIRMED` | 수강 확정 |
+  | `COMPLETED` | 수료 (3차) |
+  | `CANCELED` | 지원 취소 |
+  | `REJECTED` | 불합격 |
+  | `EXPIRED` | 기한 만료 |
+  | `REFUNDED` | 환불 완료 |
+
+- 지원서 응답 (아래 API가 모두 이 형식을 쓴다)
+
+  ```json
+  {
+    "id": 1,
+    "status": "SUBMITTED",
+    "appliedAt": "2026-12-02T14:05:11",
+    "reviewedAt": null,
+    "paymentDueAt": null,
+    "answers": {
+      "motivation": "대용량 트래픽을 다루는 백엔드 개발자가 되고 싶습니다.",
+      "experience": "Spring Boot로 동아리 출석 API를 만들었습니다.",
+      "channel": "SEARCH"
+    },
+    "course": { "id": 1, "title": "백엔드 자바 스프링 부트캠프", "category": "BACKEND" },
+    "cohort": { /* 과정 목록 응답의 기수와 같은 형식 */ }
+  }
+  ```
+
+  `reviewedAt`은 합격·불합격 처리 시각, `paymentDueAt`은 합격 시 정해지는 결제 기한(합격 시각 + 72시간)이다. 둘 다 그 전에는 `null`
+
+### POST `/api/cohorts/{cohortId}/applications` 지원서 제출 (FR-APP-01, 02)
+
+| 필드 | 규칙 |
+| --- | --- |
+| motivation | 지원 동기. 필수, 2000자 이하 |
+| experience | 관련 경험. 선택, 2000자 이하. 비어 있으면 `null` |
+| channel | 유입 경로. 선택. `SEARCH`(검색) / `SNS`(SNS·개발자 커뮤니티) / `REFERRAL`(지인·수료생 추천) |
+
+```json
+{ "motivation": "...", "experience": "...", "channel": "SEARCH" }
+```
+
+`201 Created` → 지원서 응답 (status `SUBMITTED`)
+
+에러
+
+| 상황 | 응답 |
+| --- | --- |
+| 입력값 오류 | `400 INVALID_INPUT` |
+| 없는 기수, 비공개 과정의 기수 | `404 NOT_FOUND` |
+| 모집 중(`RECRUITING`)이 아닌 기수 | `400 COHORT_NOT_RECRUITING` |
+| 같은 기수에 이미 지원 (취소한 지원서 포함) | `409 DUPLICATE_APPLICATION` |
+
+모집 여부는 기수 상태(`RECRUITING`)로만 판단한다. 모집 마감 시각이 지나면 관리자가 기수 상태를 `CLOSED`로 바꾼다.
+
+### GET `/api/me/applications` 내 지원 현황 (FR-APP-04, U-07)
+
+`200 OK` → 지원서 응답 배열. 최근에 지원한 순
+
+### GET `/api/applications/{applicationId}` 지원서 하나 (U-06)
+
+`200 OK` → 지원서 응답. 다른 회원의 지원서는 `403 FORBIDDEN`, 없으면 `404 NOT_FOUND`
+
+### DELETE `/api/applications/{applicationId}` 지원 취소 (FR-APP-03)
+
+본문 없음 (`Content-Type: application/json` 헤더는 보낸다). 지원서를 지우지 않고 `CANCELED`로 바꾼다.
+
+`200 OK` → 바뀐 지원서 응답
+
+- 심사중(`SUBMITTED`)이 아니면 `400 INVALID_APPLICATION_STATUS`
+- 다른 회원의 지원서는 `403 FORBIDDEN`
+- 취소한 기수에는 다시 지원할 수 없다 (`409 DUPLICATE_APPLICATION`, ERD 1.4)
+
 ## 관리자 과정·기수 (FR-ADM-01~03)
 
 - 모두 관리자(`ADMIN`)만 호출할 수 있다. 비로그인은 `401 UNAUTHORIZED`, 일반 회원은 `403 FORBIDDEN`

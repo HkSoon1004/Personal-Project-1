@@ -3,18 +3,12 @@ import { updateMe, type Member, type ProfileInput } from "../api/auth";
 import { errorMessage } from "../api/client";
 import { useAuth } from "../hooks/useAuth";
 import { toAddress, type PostcodeResult } from "../hooks/postcode";
+import { formatPhone } from "../utils/member";
 import AddressSearchDialog from "./AddressSearchDialog";
 import { Field, inputClass, sideButtonClass } from "./FormField";
 
 // U-07 마이페이지의 "내 정보" (FR-MEM-04). 이름·연락처·주소만 바꿀 수 있다.
 // 아이디·이메일은 읽기 전용으로 보여 준다. 입력값 규칙은 회원가입과 같고, 서버가 최종으로 검사한다.
-
-/** "01012345678" → "010-1234-5678". 저장된 값은 숫자만이라 보기 좋게 바꿔서 입력 칸에 채운다. */
-function formatPhone(digits: string): string {
-  if (digits.length === 11) return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
-  if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-  return digits;
-}
 
 function toForm(member: Member): ProfileInput {
   return {

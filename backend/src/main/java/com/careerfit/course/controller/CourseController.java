@@ -19,6 +19,12 @@ public class CourseController {
     public void registerRoutes(Router router) {
         router.get("/api/courses", Access.PUBLIC, this::getCourses);
         router.get("/api/courses/{courseId}", Access.PUBLIC, this::getCourse);
+        router.get("/api/cohorts/{cohortId}", Access.PUBLIC, this::getCohort);
+    }
+
+    /** GET /api/cohorts/{cohortId} : 기수 하나와 그 과정 (지원서 작성 화면 위쪽 요약) */
+    private Response getCohort(Request request) {
+        return Response.ok(courseService.getPublicCohort(request.pathId("cohortId")));
     }
 
     /** GET /api/courses?category=BACKEND (category를 빼면 전체) */
