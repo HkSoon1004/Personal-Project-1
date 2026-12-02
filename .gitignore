@@ -40,3 +40,6 @@ bin/
 .DS_Store
 ### 환경 변수 ###
 .env
+
+### 이미지 원본 (웹용으로 줄인 파일만 커밋) ###
+frontend/src/assets/careerfit-mainpage.png

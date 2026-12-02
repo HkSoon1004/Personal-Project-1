@@ -1,6 +1,8 @@
+import HeroPhoto from "./HeroPhoto";
+
 // 메인 첫 화면(스크롤 최상단) 소개 영역
 // 어두운 배경 + 점 무늬 + 강조색 빛 번짐 + 큰 워드마크로 첫인상을 만들고,
-// 오른쪽에는 HeroImage와 같은 "6개월 성장 막대" 모티프를 반복해 브랜드를 통일한다.
+// 오른쪽에는 수강생 사진과 떠 있는 카드(HeroPhoto)로 커리어핏에서 겪게 될 순간을 보여 준다.
 // 색은 디자인 토큰 클래스(투명도 수식어 포함)만 사용한다.
 
 const TRACKS = ["백엔드", "프론트엔드", "UI/UX 디자인", "PM"];
@@ -11,8 +13,6 @@ const STATS = [
   { value: "80명", label: "현업 멘토" },
   { value: "4개", label: "직무 트랙" },
 ];
-
-const BAR_HEIGHTS = [22, 34, 48, 62, 78, 100]; // 1~6개월, 마지막 막대 기준 %
 
 export default function HomeIntro() {
   return (
@@ -46,18 +46,21 @@ export default function HomeIntro() {
       <div className="relative max-w-[1280px] mx-auto px-lg pt-section pb-xxl lg:min-h-[680px] flex flex-col justify-between gap-xxl">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-xxl items-center">
           {/* 왼쪽: 메시지 */}
-          <div className="lg:col-span-7 flex flex-col items-start gap-lg">
+          <div className="lg:col-span-6 flex flex-col items-start gap-lg">
             <span className="inline-flex items-center gap-xs border border-inverse-ink/20 bg-inverse-ink/5 px-sm py-xxs rounded-pill font-caption text-caption text-inverse-ink">
               <span className="w-2 h-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
               2027년 1월 개강 · 백엔드 12기 모집중
             </span>
             <h1 className="font-display text-display-lg-mobile md:text-display-lg lg:text-display-xl text-inverse-ink">
-              커리어에 꼭 맞는
+              미래를 바꾸는
               <br />
-              <span className="text-accent">6개월</span>을 설계합니다.
+              가장 확실한
+              <br />
+              {/* 강조 문구가 중간에서 줄바꿈되지 않게 묶는다 */}
+              <span className="text-accent whitespace-nowrap">몰입의 순간</span>
             </h1>
             <p className="font-body text-body-lg text-inverse-ink-muted max-w-xl">
-              현업 멘토의 코드 리뷰와 실전 팀 프로젝트로, 수료하는 날 바로 일할 수 있는 실력을 만듭니다.
+              현업 멘토의 코드 리뷰와 실전 팀 프로젝트로 채우는 국비지원 부트캠프.
             </p>
             <ul className="flex flex-wrap gap-xs" aria-label="직무 트랙">
               {TRACKS.map((track) => (
@@ -86,37 +89,9 @@ export default function HomeIntro() {
             </div>
           </div>
 
-          {/* 오른쪽: 6개월 성장 막대 + 모집 카드 (데스크톱에서만) */}
-          <div className="hidden lg:block lg:col-span-5" aria-hidden="true">
-            <div className="relative h-[380px]">
-              <div className="absolute inset-x-0 bottom-0 h-full flex items-end gap-sm">
-                {BAR_HEIGHTS.map((h, i) => {
-                  const last = i === BAR_HEIGHTS.length - 1;
-                  return (
-                    <div key={h} className="flex-1 flex flex-col items-center gap-xs h-full justify-end">
-                      <div
-                        className={`w-full rounded-t-lg ${
-                          last ? "bg-accent" : "bg-inverse-ink/10 border border-inverse-ink/15"
-                        }`}
-                        style={{ height: `${h}%` }}
-                      />
-                      <span className={`font-mono text-mono ${last ? "text-inverse-ink" : "text-inverse-ink-muted"}`}>
-                        {i + 1}M
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              {/* 모집 카드 */}
-              <div className="absolute top-0 left-0 bg-inverse-canvas/80 backdrop-blur border border-inverse-ink/15 rounded-lg p-md flex flex-col gap-xs w-56">
-                <span className="font-caption text-caption text-inverse-ink-muted">백엔드 자바 스프링 · 12기</span>
-                <span className="font-card text-card-title text-inverse-ink">남은 자리 8석</span>
-                <div className="h-1.5 w-full rounded-pill bg-inverse-ink/15 overflow-hidden">
-                  <div className="h-full bg-accent rounded-pill" style={{ width: `${(22 / 30) * 100}%` }} />
-                </div>
-                <span className="font-caption text-caption text-inverse-ink-muted tabular-nums">모집 마감 2026.12.15</span>
-              </div>
-            </div>
+          {/* 오른쪽: 수강생 사진 (모바일에서는 문구 아래) */}
+          <div className="lg:col-span-6 w-full max-w-md lg:max-w-none mx-auto">
+            <HeroPhoto />
           </div>
         </div>
 
