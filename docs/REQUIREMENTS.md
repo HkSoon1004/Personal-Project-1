@@ -264,7 +264,7 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | 테이블 | 주요 컬럼 | 제약·메모 |
 | --- | --- | --- |
 | `member` | id, login_id, email, password_hash, name, phone, zip_code, address, address_detail, role | login_id UK, email UK |
-| `course` | id, title, category, summary, description, curriculum, target_audience, faq, thumbnail_url, is_public | category: BACKEND / FRONTEND / DESIGN / PM |
+| `course` | id, title, category, summary, lead, description, highlights(JSON), tools(JSON), curriculum(JSON), target_audience, faq(JSON), thumbnail_url, is_public | category: BACKEND / FRONTEND / DESIGN / PM |
 | `cohort` | id, course_id, generation, recruit_start_at, recruit_end_at, start_date, end_date, capacity, min_capacity, reserved_count, price, funding_type, status | (course_id, generation) UK |
 | `application` | id, member_id, cohort_id, status, answers(JSON), payment_due_at, payment_reminder_sent_at, reviewed_at | (member_id, cohort_id) UK. 지원 시각은 created_at |
 | `payment` | id, application_id, order_id, payment_key, amount, method, status, reserved_until, approved_at, fail_reason | application 1:N (시도마다 새 행), order_id UK. status: READY / DONE / PARTIAL_CANCELED / CANCELED / FAILED / EXPIRED |

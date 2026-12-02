@@ -1,5 +1,11 @@
 package com.careerfit;
 
+import com.careerfit.cohort.repository.CohortRepository;
+import com.careerfit.cohort.repository.InMemoryCohortRepository;
+import com.careerfit.course.controller.CourseController;
+import com.careerfit.course.repository.CourseRepository;
+import com.careerfit.course.repository.InMemoryCourseRepository;
+import com.careerfit.course.service.CourseService;
 import com.careerfit.global.auth.BcryptPasswordHasher;
 import com.careerfit.global.auth.InMemoryLoginSessionRepository;
 import com.careerfit.global.auth.LoginSessionRepository;
@@ -54,10 +60,14 @@ public final class Application {
         // 저장소: DB를 붙이면 JDBC 구현으로 바꾼다.
         MemberRepository memberRepository = new InMemoryMemberRepository();
         LoginSessionRepository sessionRepository = new InMemoryLoginSessionRepository();
+        CourseRepository courseRepository = new InMemoryCourseRepository();
+        CohortRepository cohortRepository = new InMemoryCohortRepository();
+        SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
         MemberService memberService = new MemberService(memberRepository, passwordHasher, clock);
         AuthService authService = new AuthService(memberRepository, sessionRepository, passwordHasher, clock);
+        CourseService courseService = new CourseService(courseRepository, cohortRepository);
 
         // 컨트롤러 → 경로 등록
         Router router = new Router();
@@ -65,6 +75,7 @@ public final class Application {
         router.get("/api/health", Access.PUBLIC, request -> Response.ok(Map.of("status", "ok")));
         new AuthController(memberService, authService, new SessionCookies(config.cookieSecure())).registerRoutes(router);
         new MemberController(memberService).registerRoutes(router);
+        new CourseController(courseService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

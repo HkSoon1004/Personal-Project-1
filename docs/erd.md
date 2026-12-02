@@ -34,10 +34,13 @@ erDiagram
         varchar title
         varchar category
         varchar summary
+        varchar lead
         text description
-        text curriculum
+        json highlights
+        json tools
+        json curriculum
         text target_audience
-        text faq
+        json faq
         varchar thumbnail_url
         boolean is_public
     }
@@ -120,14 +123,18 @@ erDiagram
 | title | VARCHAR(100) | N | |
 | category | VARCHAR(30) | N | `BACKEND` / `FRONTEND` / `DESIGN` / `PM` |
 | summary | VARCHAR(255) | N | 목록 카드에 보이는 한 줄 소개 |
-| description | TEXT | N | 상세 소개 (마크다운) |
-| curriculum | TEXT | N | 커리큘럼 (마크다운) |
-| target_audience | TEXT | N | 지원 대상 (마크다운) |
-| faq | TEXT | Y | FAQ (마크다운) |
+| lead | VARCHAR(500) | N | 상세 상단의 소개 문단 |
+| description | TEXT | N | 상세 "과정 소개" 본문 |
+| highlights | JSON | N | 핵심 수치. 예: `[{"label": "실습 중심 커리큘럼", "value": "640시간"}]` |
+| tools | JSON | N | 사용 도구. 예: `["Java 21", "Spring Boot"]` |
+| curriculum | JSON | N | 커리큘럼 카드. 예: `[{"period": "1~2개월차", "title": "...", "description": "..."}]` |
+| target_audience | TEXT | N | 지원 대상 |
+| faq | JSON | N | 기본 `[]`. 예: `[{"question": "...", "answer": "..."}]` |
 | thumbnail_url | VARCHAR(500) | Y | 카드 이미지 주소 |
 | is_public | BOOLEAN | N | 기본 `FALSE`. 공개된 과정만 목록에 노출 |
 
-- 상세 페이지 내용(소개, 커리큘럼, 지원 대상, FAQ)은 1차에서는 마크다운 텍스트 컬럼으로 둔다. 항목별 테이블로 나누는 것은 필요해질 때 검토한다.
+- 상세 페이지 내용은 화면(U-03)이 하이라이트·도구·커리큘럼을 항목별 카드로 그리므로 JSON 배열 컬럼으로 둔다. (2026-12-02, 처음엔 마크다운 텍스트였음)
+  항목을 따로 검색·집계할 일이 없어서 별도 테이블로 나누지 않는다. 필요해지면 그때 검토한다.
 
 ### 1.3 cohort (기수)
 

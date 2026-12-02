@@ -125,6 +125,9 @@ docker compose up -d
   - [x] 프론트 로그인·회원가입 화면을 API와 연결 (2026-12-01, Vite 프록시, 로그인 상태는 `/api/me`로 확인, 회원 화면은 `RequireLogin`으로 보호)
   - [x] Docker 이미지 + Render 배포 + Cloudflare에서 `/api` 프록시 (2026-12-01, 백엔드 https://careerfit-backend-kqt2.onrender.com, 절차는 `docs/deploy.md`)
 - [ ] M2. 과정과 기수
+  - [x] 과정·기수 조회 API `GET /api/courses`, `/api/courses/{id}` (2026-12-02, 메모리 저장소 + 시작 데이터 `SampleData`. 상세 내용은 항목별 JSON으로 결정, `docs/erd.md`)
+  - [ ] 프론트 메인·목록·상세를 API와 연결 (TanStack Query 추가, 경로를 slug → 과정 id로)
+  - [ ] 관리자 과정·기수 등록·수정·상태 변경 API + 화면 (A-02, A-03)
 - [ ] M3. 지원과 심사
 - [ ] M4. 결제와 환불 (1차 완료)
 - [ ] M5~. 2차 기능

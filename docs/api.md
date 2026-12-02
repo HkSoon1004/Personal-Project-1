@@ -106,3 +106,72 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 `200 OK` → 회원가입 응답과 같은 회원 정보. 비로그인·세션 만료는 `401 UNAUTHORIZED`
 
 프론트는 앱 시작 시 이 API로 로그인 상태를 확인한다 (200이면 로그인, 401이면 비로그인).
+
+## 과정·기수 (FR-CRS)
+
+- 비회원도 호출할 수 있다. 공개(`is_public`)된 과정만 나온다.
+- 지금은 메모리 저장소라 서버가 뜰 때 예시 과정 6개(`SampleData`)를 넣는다. 재시작하면 처음 상태로 돌아간다.
+- 날짜·시각은 Asia/Seoul 기준이다. 모집 시각은 `"2026-12-15T23:59:59"`, 교육 기간은 `"2027-01-04"` 형식이다.
+- 기수 필드
+
+  | 필드 | 설명 |
+  | --- | --- |
+  | status | `SCHEDULED`(모집 전) / `RECRUITING`(모집 중) / `CLOSED`(모집 마감) / `IN_PROGRESS` / `FINISHED` / `CANCELED`(폐강). 지원 버튼은 `RECRUITING`에서만 활성화 |
+  | fundingType | `SELF`(자비) / `GOVERNMENT`(국비) |
+  | remainingSeats | 남은 자리 = 정원 - (선점 중 + 결제 완료) |
+  | price | 원 단위 정수 |
+
+### GET `/api/courses?category=BACKEND` 과정 목록
+
+`category`: `BACKEND` / `FRONTEND` / `DESIGN` / `PM`. 빼면 전체. 다른 값이면 `400 INVALID_INPUT`
+
+`200 OK` (과정 id 순, 기수는 기수 번호 순. 카드에 보여 줄 기수는 화면이 고른다)
+
+```json
+[
+  {
+    "id": 1,
+    "title": "백엔드 자바 스프링 부트캠프",
+    "category": "BACKEND",
+    "summary": "대용량 트래픽 처리와 MSA 설계까지 실무 아키텍처 완성",
+    "cohorts": [
+      {
+        "id": 1,
+        "generation": 12,
+        "status": "RECRUITING",
+        "fundingType": "SELF",
+        "recruitStartAt": "2026-11-20T00:00:00",
+        "recruitEndAt": "2026-12-15T23:59:59",
+        "startDate": "2027-01-04",
+        "endDate": "2027-06-25",
+        "capacity": 30,
+        "remainingSeats": 8,
+        "price": 4200000
+      }
+    ]
+  }
+]
+```
+
+### GET `/api/courses/{courseId}` 과정 상세 (U-03)
+
+`200 OK`. 없거나 비공개인 과정, 숫자가 아닌 id는 `404 NOT_FOUND`
+
+```json
+{
+  "id": 1,
+  "title": "백엔드 자바 스프링 부트캠프",
+  "category": "BACKEND",
+  "summary": "대용량 트래픽 처리와 MSA 설계까지 실무 아키텍처 완성",
+  "lead": "Java, Spring Boot, JPA를 기반으로 ...",
+  "description": "단순 CRUD 구현을 넘어 ...",
+  "highlights": [{ "label": "실습 중심 커리큘럼", "value": "640시간" }],
+  "tools": ["Java 21", "Spring Boot", "JPA"],
+  "curriculum": [
+    { "period": "1~2개월차", "title": "Java 핵심과 객체지향 설계", "description": "컬렉션 프레임워크, ..." }
+  ],
+  "targetAudience": "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, ...",
+  "faq": [],
+  "cohorts": [ /* 목록 응답의 기수와 같은 형식 */ ]
+}
+```
