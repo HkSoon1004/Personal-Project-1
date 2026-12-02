@@ -18,8 +18,7 @@ class CohortTest {
 
     @Test
     void 새_기수는_모집_전이고_자리가_모두_남아_있다() {
-        Cohort cohort = Cohort.register(1L, 12, RECRUIT_START, RECRUIT_END, START, END, 30, 10, 4_200_000L,
-                FundingType.SELF);
+        Cohort cohort = Cohort.register(1L, 12, RECRUIT_START, RECRUIT_END, START, END, 30, 10, 4_200_000L);
 
         assertThat(cohort.getStatus()).isEqualTo(CohortStatus.SCHEDULED);
         assertThat(cohort.getReservedCount()).isZero();
@@ -35,16 +34,14 @@ class CohortTest {
 
     @Test
     void 모집_시작과_마감이_같으면_만들_수_없다() {
-        assertInvalid(() -> Cohort.register(1L, 1, RECRUIT_START, RECRUIT_START, START, END, 30, 10, 0L,
-                FundingType.SELF));
+        assertInvalid(() -> Cohort.register(1L, 1, RECRUIT_START, RECRUIT_START, START, END, 30, 10, 0L));
     }
 
     @Test
     void 개강일과_종강일은_같아도_되지만_뒤바뀌면_안_된다() {
-        Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, START, START, 30, 10, 0L, FundingType.SELF);
+        Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, START, START, 30, 10, 0L);
 
-        assertInvalid(() -> Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, END, START, 30, 10, 0L,
-                FundingType.SELF));
+        assertInvalid(() -> Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, END, START, 30, 10, 0L));
     }
 
     @Test
@@ -117,8 +114,7 @@ class CohortTest {
     void 수정해도_상태와_찬_자리는_그대로다() {
         Cohort cohort = register(30, 10, 4_200_000L).withSampleState(CohortStatus.RECRUITING, 22);
 
-        Cohort changed = cohort.changeDetails(12, RECRUIT_START, RECRUIT_END, START, END, 35, 10, 3_900_000L,
-                FundingType.GOVERNMENT);
+        Cohort changed = cohort.changeDetails(12, RECRUIT_START, RECRUIT_END, START, END, 35, 10, 3_900_000L);
 
         assertThat(changed.getStatus()).isEqualTo(CohortStatus.RECRUITING);
         assertThat(changed.getReservedCount()).isEqualTo(22);
@@ -130,17 +126,15 @@ class CohortTest {
     void 정원은_찬_자리보다_적게_줄일_수_없다() {
         Cohort cohort = register(30, 10, 0L).withSampleState(CohortStatus.RECRUITING, 22);
 
-        cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 22, 10, 0L, FundingType.SELF);
-        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 21, 10, 0L,
-                FundingType.SELF));
+        cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 22, 10, 0L);
+        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 21, 10, 0L));
     }
 
     @Test
     void 수정할_때도_기간_규칙을_검사한다() {
         Cohort cohort = register(30, 10, 0L);
 
-        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_END, RECRUIT_START, START, END, 30, 10, 0L,
-                FundingType.SELF));
+        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_END, RECRUIT_START, START, END, 30, 10, 0L));
     }
 
     private static void assertInvalidStatus(Runnable action) {
@@ -151,8 +145,7 @@ class CohortTest {
     }
 
     private static Cohort register(int capacity, int minCapacity, long price) {
-        return Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, START, END, capacity, minCapacity, price,
-                FundingType.SELF);
+        return Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, START, END, capacity, minCapacity, price);
     }
 
     private static void assertInvalid(Runnable action) {

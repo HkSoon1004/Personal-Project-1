@@ -2,7 +2,6 @@ package com.careerfit;
 
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
-import com.careerfit.cohort.domain.FundingType;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
@@ -44,9 +43,9 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, 기초 프로그래밍 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(backend, 12, "2026-11-20", "2026-12-15", "2027-01-04", "2027-06-25",
-                30, 4_200_000, FundingType.SELF, CohortStatus.RECRUITING, 22));
+                30, 4_200_000, CohortStatus.RECRUITING, 22));
         cohortRepository.save(cohort(backend, 13, "2027-01-25", "2027-02-19", "2027-03-02", "2027-08-20",
-                30, 4_200_000, FundingType.GOVERNMENT, CohortStatus.SCHEDULED, 0));
+                30, 4_200_000, CohortStatus.SCHEDULED, 0));
 
         long frontend = courseRepository.save(Course.register(
                 "프론트엔드 React & TS 부트캠프",
@@ -67,7 +66,7 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, HTML·CSS·JavaScript 기초 문법을 익힌 예비 프론트엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(frontend, 9, "2026-11-25", "2026-12-20", "2027-01-11", "2027-07-02",
-                30, 3_800_000, FundingType.SELF, CohortStatus.RECRUITING, 18));
+                30, 3_800_000, CohortStatus.RECRUITING, 18));
 
         long design = courseRepository.save(Course.register(
                 "프로덕트 UI/UX 디자인 부트캠프",
@@ -88,7 +87,7 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, Figma 등 디자인 도구를 다뤄 본 경험이 있는 예비 프로덕트 디자이너를 대상으로 합니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(design, 7, "2026-11-28", "2026-12-22", "2027-01-18", "2027-07-09",
-                25, 3_600_000, FundingType.GOVERNMENT, CohortStatus.RECRUITING, 20));
+                25, 3_600_000, CohortStatus.RECRUITING, 20));
 
         long pm = courseRepository.save(Course.register(
                 "IT 프로덕트 매니저 부트캠프",
@@ -109,7 +108,7 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, IT 서비스 기획이나 운영에 관심이 있는 예비 PM을 대상으로 합니다. 전공과 개발 경험은 묻지 않습니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(pm, 6, "2026-11-24", "2026-12-28", "2027-01-25", "2027-07-16",
-                25, 3_400_000, FundingType.GOVERNMENT, CohortStatus.RECRUITING, 14));
+                25, 3_400_000, CohortStatus.RECRUITING, 14));
 
         long node = courseRepository.save(Course.register(
                 "백엔드 Node.js & NestJS 실무 과정",
@@ -130,7 +129,7 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, JavaScript 기초 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(node, 4, "2027-01-05", "2027-01-30", "2027-02-15", "2027-08-06",
-                30, 3_900_000, FundingType.SELF, CohortStatus.SCHEDULED, 0));
+                30, 3_900_000, CohortStatus.SCHEDULED, 0));
 
         long next = courseRepository.save(Course.register(
                 "Next.js 풀스택 트랙",
@@ -151,18 +150,18 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, React 기초를 경험해 본 예비 프론트엔드·풀스택 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
         cohortRepository.save(cohort(next, 8, "2026-10-15", "2026-11-15", "2026-12-01", "2027-05-21",
-                30, 4_000_000, FundingType.SELF, CohortStatus.CLOSED, 30));
+                30, 4_000_000, CohortStatus.CLOSED, 30));
     }
 
     /** 모집은 시작일 00:00부터 마감일 23:59:59까지. 최소 개강 인원은 정원의 1/3로 둔다. */
     private static Cohort cohort(long courseId, int generation, String recruitStart, String recruitEnd,
                                  String startDate, String endDate, int capacity, long price,
-                                 FundingType fundingType, CohortStatus status, int reservedCount) {
+                                 CohortStatus status, int reservedCount) {
         return Cohort.register(courseId, generation,
                         LocalDate.parse(recruitStart).atStartOfDay(),
                         LocalDateTime.of(LocalDate.parse(recruitEnd), LocalTime.of(23, 59, 59)),
                         LocalDate.parse(startDate), LocalDate.parse(endDate),
-                        capacity, capacity / 3, price, fundingType)
+                        capacity, capacity / 3, price)
                 .withSampleState(status, reservedCount);
     }
 }

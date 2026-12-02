@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { CohortStatus, CourseCategory, CourseDetail, FundingType } from "./courses";
+import type { CohortStatus, CourseCategory, CourseDetail } from "./courses";
 
 // 관리자 과정·기수 API (docs/api.md "관리자 과정·기수"). 관리자가 아니면 백엔드가 401/403으로 막는다.
 
@@ -25,7 +25,6 @@ export type AdminCohort = {
   status: CohortStatus;
   /** 상태 변경 버튼에 쓸 다음 상태. 더 바꿀 수 없으면 null */
   nextStatus: CohortStatus | null;
-  fundingType: FundingType;
   recruitStartAt: string;
   recruitEndAt: string;
   startDate: string;
@@ -50,7 +49,6 @@ export type CohortInput = Pick<
   | "capacity"
   | "minCapacity"
   | "price"
-  | "fundingType"
 >;
 
 export function fetchAdminCourses() {

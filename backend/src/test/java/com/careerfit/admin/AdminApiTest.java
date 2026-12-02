@@ -225,7 +225,6 @@ class AdminApiTest {
         body.put("capacity", 30);
         body.put("minCapacity", 10);
         body.put("price", 4_200_000);
-        body.put("fundingType", "SELF");
         return body;
     }
 

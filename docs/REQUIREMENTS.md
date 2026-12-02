@@ -17,6 +17,7 @@
 ### 1.2 범위
 
 - 포함: 과정·기수 소개, 회원, 지원·심사, 결제(PG 테스트 모드), 환불, 관리자 기능
+- 모든 과정은 국비지원(내일배움카드) 과정이다. 기수마다 국비/자비를 나누지 않는다. (2026-12-02)
 - 제외: 강의 영상 스트리밍, 실제 국비지원(내일배움카드) 시스템 연동, 여러 교육사 입점
 
 ### 1.3 용어
@@ -111,7 +112,7 @@
 | ID | 단계 | 요구사항 |
 | --- | --- | --- |
 | FR-ADM-01 | 1차 | 과정을 등록·수정·비공개 처리한다 |
-| FR-ADM-02 | 1차 | 기수를 등록·수정한다(모집 기간, 교육 기간, 정원, 최소 인원, 가격, 국비/자비) |
+| FR-ADM-02 | 1차 | 기수를 등록·수정한다(모집 기간, 교육 기간, 정원, 최소 인원, 가격) |
 | FR-ADM-03 | 1차 | 기수 상태를 변경한다(SCHEDULED → RECRUITING → CLOSED → IN_PROGRESS → FINISHED) |
 | FR-ADM-04 | 1차 | 대시보드에서 모집 중 기수, 심사 대기 수, 결제 대기 수를 본다 |
 | FR-ADM-05 | 1차 | 기수별 결제·환불 내역을 조회한다 |
@@ -265,7 +266,7 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | --- | --- | --- |
 | `member` | id, login_id, email, password_hash, name, phone, zip_code, address, address_detail, role | login_id UK, email UK |
 | `course` | id, title, category, summary, lead, description, highlights(JSON), tools(JSON), curriculum(JSON), target_audience, faq(JSON), thumbnail_url, is_public | category: BACKEND / FRONTEND / DESIGN / PM |
-| `cohort` | id, course_id, generation, recruit_start_at, recruit_end_at, start_date, end_date, capacity, min_capacity, reserved_count, price, funding_type, status | (course_id, generation) UK |
+| `cohort` | id, course_id, generation, recruit_start_at, recruit_end_at, start_date, end_date, capacity, min_capacity, reserved_count, price, status | (course_id, generation) UK |
 | `application` | id, member_id, cohort_id, status, answers(JSON), payment_due_at, payment_reminder_sent_at, reviewed_at | (member_id, cohort_id) UK. 지원 시각은 created_at |
 | `payment` | id, application_id, order_id, payment_key, amount, method, status, reserved_until, approved_at, fail_reason | application 1:N (시도마다 새 행), order_id UK. status: READY / DONE / PARTIAL_CANCELED / CANCELED / FAILED / EXPIRED |
 | `refund` | id, payment_id, amount, reason, status, retry_count, refunded_at | payment 1:N. 요청 시각은 created_at |

@@ -117,7 +117,6 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   | 필드 | 설명 |
   | --- | --- |
   | status | `SCHEDULED`(모집 전) / `RECRUITING`(모집 중) / `CLOSED`(모집 마감) / `IN_PROGRESS` / `FINISHED` / `CANCELED`(폐강). 지원 버튼은 `RECRUITING`에서만 활성화 |
-  | fundingType | `SELF`(자비) / `GOVERNMENT`(국비) |
   | remainingSeats | 남은 자리 = 정원 - (선점 중 + 결제 완료) |
   | price | 원 단위 정수 |
 
@@ -139,7 +138,6 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
         "id": 1,
         "generation": 12,
         "status": "RECRUITING",
-        "fundingType": "SELF",
         "recruitStartAt": "2026-11-20T00:00:00",
         "recruitEndAt": "2026-12-15T23:59:59",
         "startDate": "2027-01-04",
@@ -241,7 +239,6 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
     "generation": 12,
     "status": "RECRUITING",
     "nextStatus": "CLOSED",
-    "fundingType": "SELF",
     "recruitStartAt": "2026-11-20T00:00:00",
     "recruitEndAt": "2026-12-15T23:59:59",
     "startDate": "2027-01-04",
@@ -270,8 +267,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   "endDate": "2027-10-01",
   "capacity": 30,
   "minCapacity": 10,
-  "price": 4200000,
-  "fundingType": "SELF"
+  "price": 4200000
 }
 ```
 

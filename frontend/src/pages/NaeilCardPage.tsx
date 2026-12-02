@@ -20,7 +20,7 @@ const STEPS = [
   { icon: "person_add", title: "고용24 회원가입", desc: "고용24에서 개인회원으로 가입하고 본인 인증을 합니다." },
   { icon: "edit_document", title: "카드 발급 신청", desc: "신청 자격을 확인하고 발급 신청서 작성과 동의를 마칩니다." },
   { icon: "approval", title: "고용센터 심사·승인", desc: "관할 고용센터가 자격을 확인합니다. 시기에 따라 기간이 달라요." },
-  { icon: "credit_card", title: "카드 수령 & 지원", desc: "카드사를 골라 카드를 받고, 커리어핏 국비지원 기수에 지원합니다." },
+  { icon: "credit_card", title: "카드 수령 & 지원", desc: "카드사를 골라 카드를 받고, 커리어핏 과정에 지원합니다." },
 ];
 
 const ELIGIBLE = [
@@ -59,8 +59,8 @@ const CARD_FAQS: Faq[] = [
     a: "신청 후 고용센터 심사·승인과 카드 수령까지 시기와 지역에 따라 기간이 다릅니다. 개강일에 맞추려면 지원과 동시에, 최소 2~3주 여유를 두고 신청하는 것을 권장합니다.",
   },
   {
-    q: "국비지원 기수와 자비 기수는 무엇이 다른가요?",
-    a: "커리어핏은 기수마다 국비지원 또는 자비로 운영됩니다. 국비지원 기수는 내일배움카드로 교육비를 지원받고 훈련장려금도 받을 수 있으며, 자비 기수는 카드 없이 수강료를 결제해 수강합니다. 기수별 구분은 과정 페이지에서 확인할 수 있어요.",
+    q: "커리어핏의 모든 과정이 국비지원인가요?",
+    a: "네. 커리어핏의 모든 과정은 국비지원 과정이에요. 내일배움카드로 교육비를 지원받고, 출석 요건을 채우면 훈련장려금도 받을 수 있어요. 그래서 지원하려면 내일배움카드가 꼭 필요해요.",
   },
   {
     q: "출석률 80%를 못 채우면 어떻게 되나요?",
@@ -72,7 +72,7 @@ const CARD_FAQS: Faq[] = [
   },
   {
     q: "제도와 관련해 더 자세히 물어볼 곳이 있나요?",
-    a: "카드 발급·훈련장려금 등 제도 자체는 고용노동부 고객상담센터(국번 없이 1350)나 관할 고용센터에서, 커리어핏 국비지원 기수 관련 내용은 커리어핏 고객센터(010-8432-2077)에서 안내해 드립니다.",
+    a: "카드 발급·훈련장려금 등 제도 자체는 고용노동부 고객상담센터(국번 없이 1350)나 관할 고용센터에서, 커리어핏 과정 관련 내용은 커리어핏 고객센터(010-8432-2077)에서 안내해 드립니다.",
   },
 ];
 
@@ -132,7 +132,7 @@ export default function NaeilCardPage() {
             <span className="text-accent">내일배움카드</span>로.
           </>
         }
-        description="커리어핏 국비지원 기수는 국민내일배움카드로 교육비를 지원받고, 꾸준히 출석하면 매달 훈련장려금도 받을 수 있어요. 신청부터 수령까지 한 페이지로 정리했습니다."
+        description="커리어핏의 모든 과정은 국비지원 과정이라 국민내일배움카드로 교육비를 지원받고, 꾸준히 출석하면 매달 훈련장려금도 받을 수 있어요. 신청부터 수령까지 한 페이지로 정리했습니다."
         actions={
           <>
             <a href={WORK24_URL} target="_blank" rel="noreferrer" className={heroPrimaryButton}>
@@ -166,9 +166,9 @@ export default function NaeilCardPage() {
       <section className="max-w-[1280px] mx-auto px-lg pt-section">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-lg">
           {[
-            { icon: "savings", title: "교육비 지원", desc: "국비지원 기수의 교육비를 카드로 지원받아요. 자부담금이 있으면 과정 페이지에 함께 안내합니다." },
+            { icon: "savings", title: "교육비 지원", desc: "모든 과정의 교육비를 카드로 지원받아요. 자부담금이 있으면 과정 페이지에 함께 안내합니다." },
             { icon: "payments", title: "매달 훈련장려금", desc: "단위기간(1개월) 출석률 80% 이상이면 등록한 계좌로 훈련장려금이 지급돼요." },
-            { icon: "work", title: "취업지원까지 그대로", desc: "국비지원 기수도 현직자 코칭, 서류 분석, 채용 연계를 똑같이 받습니다." },
+            { icon: "work", title: "취업지원까지 그대로", desc: "현직자 코칭, 서류 분석, 채용 연계까지 수료 후에도 이어집니다." },
           ].map((b) => (
             <article key={b.title} className="bg-surface-1 border border-hairline rounded-xl p-xl flex flex-col gap-md">
               <span className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-accent text-on-primary">
@@ -268,7 +268,7 @@ export default function NaeilCardPage() {
                   <p className="font-body text-body-sm text-inverse-ink-muted">세 질문에 모두 답하면 결과가 나와요.</p>
                 ) : blocked ? (
                   <p className="font-body text-body-sm">
-                    <strong className="font-semibold text-accent">발급이 어려울 수 있어요.</strong> 자비 기수로 지원하거나, 고객센터에서 상담받아 보세요.
+                    <strong className="font-semibold text-accent">발급이 어려울 수 있어요.</strong> 지원 전에 고객센터에서 먼저 상담받아 보세요.
                   </p>
                 ) : (
                   <p className="font-body text-body-sm">

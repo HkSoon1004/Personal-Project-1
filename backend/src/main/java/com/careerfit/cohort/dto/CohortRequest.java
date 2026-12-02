@@ -2,7 +2,6 @@ package com.careerfit.cohort.dto;
 
 import static com.careerfit.global.validation.Inputs.required;
 
-import com.careerfit.cohort.domain.FundingType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -20,8 +19,7 @@ public record CohortRequest(
         LocalDate endDate,
         Integer capacity,
         Integer minCapacity,
-        Long price,
-        FundingType fundingType
+        Long price
 ) {
 
     public CohortRequest {
@@ -34,6 +32,5 @@ public record CohortRequest(
         required(capacity, "정원");
         required(minCapacity, "최소 개강 인원");
         required(price, "가격");
-        required(fundingType, "수강 방식");
     }
 }

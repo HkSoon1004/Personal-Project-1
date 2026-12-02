@@ -32,12 +32,15 @@ export default function AdminSidebar() {
     <aside className="w-full md:w-60 shrink-0 bg-surface-1 border-b md:border-b-0 md:border-r border-hairline md:min-h-screen flex flex-col md:justify-between p-md md:p-lg">
       <div className="flex flex-col gap-md md:gap-xl">
         <div className="flex items-center justify-between">
-          <Link to="/admin" className="inline-flex items-center gap-xs text-ink">
-            <Logo />
+          {/* 로고를 누르면 사용자 메인으로 돌아간다. 관리자 첫 화면은 "대시보드" 메뉴로 간다. */}
+          <span className="inline-flex items-center gap-xs text-ink">
+            <Link to="/" aria-label="커리어핏 메인으로" className="inline-flex text-ink">
+              <Logo />
+            </Link>
             <span className="font-caption text-caption bg-surface-2 text-ink-muted px-xs py-xxs rounded-xs">
               관리자
             </span>
-          </Link>
+          </span>
           <button type="button" onClick={handleLogout} className={`md:hidden ${logoutClass}`}>
             로그아웃
           </button>

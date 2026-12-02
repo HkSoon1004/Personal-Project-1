@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
-import com.careerfit.cohort.domain.FundingType;
 import com.careerfit.cohort.dto.CohortResponse;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
@@ -130,6 +129,6 @@ class CourseServiceTest {
         return Cohort.register(courseId, generation,
                 LocalDateTime.of(2026, 12, 1, 0, 0), LocalDateTime.of(2026, 12, 31, 23, 59, 59),
                 LocalDate.of(2027, 1, 4), LocalDate.of(2027, 6, 25),
-                30, 10, 4_200_000L, FundingType.SELF);
+                30, 10, 4_200_000L);
     }
 }

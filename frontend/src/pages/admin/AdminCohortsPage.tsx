@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { AdminCohort, CohortInput } from "../../api/admin";
 import { errorMessage } from "../../api/client";
-import type { CohortStatus, FundingType } from "../../api/courses";
+import type { CohortStatus } from "../../api/courses";
 import { Field, FormMessage, inputClass, primaryButtonClass, secondaryButtonClass } from "../../components/AdminForm";
 import { ErrorState, LoadingState } from "../../components/QueryState";
 import { useAdminCohorts, useAdminCourses, useChangeCohortStatus, useSaveCohort } from "../../hooks/useAdmin";
@@ -11,7 +11,6 @@ import { COHORT_STATUS_LABEL, FUNDING_LABEL, formatDate, formatPrice } from "../
 // 상태는 한 단계씩만 앞으로 바꿀 수 있다: 모집예정 → 모집중 → 모집 마감 → 교육 진행중 → 교육 종료 (docs/api.md)
 
 const STATUSES: CohortStatus[] = ["SCHEDULED", "RECRUITING", "CLOSED", "IN_PROGRESS", "FINISHED", "CANCELED"];
-const FUNDING_TYPES: FundingType[] = ["SELF", "GOVERNMENT"];
 
 /** 폼 입력값. 입력칸은 글자로 다루고 저장할 때 숫자·시각으로 바꾼다. */
 type CohortForm = {
@@ -24,7 +23,6 @@ type CohortForm = {
   capacity: string;
   minCapacity: string;
   price: string;
-  fundingType: FundingType;
 };
 
 const EMPTY_FORM: CohortForm = {
@@ -37,7 +35,6 @@ const EMPTY_FORM: CohortForm = {
   capacity: "30",
   minCapacity: "10",
   price: "",
-  fundingType: "SELF",
 };
 
 const toForm = (c: AdminCohort): CohortForm => ({
@@ -50,7 +47,6 @@ const toForm = (c: AdminCohort): CohortForm => ({
   capacity: String(c.capacity),
   minCapacity: String(c.minCapacity),
   price: String(c.price),
-  fundingType: c.fundingType,
 });
 
 /** 빈 칸은 백엔드가 "입력해 주세요"로 알려 주도록 null로 보낸다. */
@@ -69,7 +65,6 @@ const toInput = (f: CohortForm) =>
     capacity: toNumber(f.capacity),
     minCapacity: toNumber(f.minCapacity),
     price: toNumber(f.price),
-    fundingType: f.fundingType,
   }) as CohortInput;
 
 /** "new"는 새 기수 등록, 기수 객체는 그 기수 수정 */
@@ -310,22 +305,7 @@ function CohortFormView({
       <Field id="cohort-price" label="가격(원)" required>
         {numberInput("price", "cohort-price")}
       </Field>
-      <fieldset className="flex items-center gap-lg">
-        <legend className="sr-only">수강 방식</legend>
-        {FUNDING_TYPES.map((type) => (
-          <label key={type} className="inline-flex items-center gap-xs">
-            <input
-              type="radio"
-              name="funding"
-              value={type}
-              checked={form.fundingType === type}
-              onChange={() => set("fundingType", type)}
-              className="text-primary"
-            />
-            <span className="font-body text-body-sm text-ink">{FUNDING_LABEL[type]}</span>
-          </label>
-        ))}
-      </fieldset>
+      <p className="-mt-xs font-caption text-caption text-ink-muted">모든 기수는 {FUNDING_LABEL} 과정으로 운영돼요.</p>
 
       <FormMessage error={save.isError ? errorMessage(save.error) : null} success={save.isPending ? null : notice} />
 

@@ -56,7 +56,6 @@ erDiagram
         int min_capacity
         int reserved_count
         bigint price
-        varchar funding_type
         varchar status
     }
     APPLICATION {
@@ -151,9 +150,9 @@ erDiagram
 | min_capacity | INT | N | 최소 개강 인원 (2차 폐강 판단에 사용) |
 | reserved_count | INT | N | 기본 `0`. 선점 중 + 결제 완료된 자리 수 (`db-design.md` 8장 참고) |
 | price | BIGINT | N | 가격 (원) |
-| funding_type | VARCHAR(30) | N | `SELF`(자비) / `GOVERNMENT`(국비) |
 | status | VARCHAR(30) | N | 기본 `SCHEDULED`. `SCHEDULED` / `RECRUITING` / `CLOSED` / `IN_PROGRESS` / `FINISHED` / `CANCELED` |
 
+- 국비/자비 구분 컬럼(funding_type)은 두지 않는다. 커리어핏의 모든 과정은 국비지원(내일배움카드) 과정이다. (2026-12-02)
 - 유니크: `uk_cohort_course_id_generation (course_id, generation)`
 - CHECK:
   - `0 <= reserved_count <= capacity`: 원자적 UPDATE가 뚫려도 DB가 마지막으로 막는다

@@ -33,9 +33,8 @@ function CourseCard({ course }: { course: CourseSummary }) {
         <div className="flex items-center justify-between gap-xs">
           <span className="inline-flex items-center gap-xxs">
             <span className="font-caption text-caption bg-surface-2 text-ink px-sm py-xxs rounded-xs">{CATEGORY_LABEL[course.category]}</span>
-            {cohort?.fundingType === "GOVERNMENT" && (
-              <span className="font-caption text-caption bg-accent text-on-primary px-sm py-xxs rounded-xs">국비</span>
-            )}
+            {/* 모든 과정이 국비지원 과정이다 */}
+            <span className="font-caption text-caption bg-accent text-on-primary px-sm py-xxs rounded-xs">국비</span>
           </span>
           {cohort && <StatusBadge cohort={cohort} />}
         </div>

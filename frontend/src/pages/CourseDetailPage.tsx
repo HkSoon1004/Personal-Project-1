@@ -29,8 +29,8 @@ const COMMON_FAQS: Faq[] = [
     a: "개강 전 전액 환불, 총 교육 기간 1/3 경과 전 2/3 환불, 1/2 경과 전 1/2 환불, 이후에는 환불이 불가합니다.",
   },
   {
-    q: "국비지원 기수와 자비 기수는 무엇이 다른가요?",
-    a: "국비지원 기수는 국민내일배움카드로 교육비를 지원받고 훈련장려금도 받을 수 있습니다. 자비 기수는 카드 없이 수강료를 결제해 수강합니다. 자세한 내용은 내일배움카드 안내 페이지를 확인해 주세요.",
+    q: "국비지원은 어떻게 받나요?",
+    a: "커리어핏의 모든 과정은 국비지원 과정입니다. 국민내일배움카드로 교육비를 지원받고, 출석 요건을 채우면 훈련장려금도 받을 수 있습니다. 카드 발급 방법은 내일배움카드 안내 페이지를 확인해 주세요.",
   },
 ];
 
@@ -67,15 +67,10 @@ function CourseDetail({ course }: { course: Course }) {
         <div className="flex flex-wrap items-center gap-xs">
           <span className="font-caption text-caption bg-surface-2 text-ink px-sm py-xxs rounded-xs">{CATEGORY_LABEL[course.category]}</span>
           <span className="font-caption text-caption bg-surface-1 border border-hairline text-ink px-sm py-xxs rounded-xs">6개월 과정 · 온라인 실시간</span>
-          {cohort && (
-            <span
-              className={`font-caption text-caption px-sm py-xxs rounded-xs ${
-                cohort.fundingType === "GOVERNMENT" ? "bg-accent text-on-primary" : "bg-surface-1 border border-hairline text-ink"
-              }`}
-            >
-              {cohort.generation}기 {cohort.fundingType === "GOVERNMENT" ? "국비지원" : "자비 수강"}
-            </span>
-          )}
+          <span className="font-caption text-caption px-sm py-xxs rounded-xs bg-accent text-on-primary">
+            {cohort ? `${cohort.generation}기 ` : ""}
+            {FUNDING_LABEL}
+          </span>
         </div>
         <h1 className="font-display text-display-lg-mobile md:text-display-lg text-ink">{course.title}</h1>
         <p className="font-body text-body-lg text-ink-muted max-w-2xl">{course.lead}</p>
@@ -233,7 +228,7 @@ function CohortPanel({ cohorts, cohort, onSelect }: { cohorts: Cohort[]; cohort:
         </div>
         <div className="flex items-center justify-between">
           <span className="font-body text-body-sm text-ink-muted">수강 방식</span>
-          <span className="font-body text-body-sm text-ink">{FUNDING_LABEL[cohort.fundingType]}</span>
+          <span className="font-body text-body-sm text-ink">{FUNDING_LABEL} (내일배움카드)</span>
         </div>
       </div>
 
@@ -258,12 +253,10 @@ function CohortPanel({ cohorts, cohort, onSelect }: { cohorts: Cohort[]; cohort:
           {cohort.status === "SCHEDULED" ? `${formatDate(cohort.recruitStartAt)} 모집 시작` : "모집이 마감되었습니다"}
         </button>
       )}
-      {cohort.fundingType === "GOVERNMENT" && (
-        <Link to="/naeil-card" className="inline-flex items-center justify-center gap-xxs font-caption text-caption text-ink-muted hover:text-ink">
-          국비지원 기수는 내일배움카드가 필요해요
-          <span className="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-        </Link>
-      )}
+      <Link to="/naeil-card" className="inline-flex items-center justify-center gap-xxs font-caption text-caption text-ink-muted hover:text-ink">
+        국비지원 과정이라 내일배움카드가 필요해요
+        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
+      </Link>
     </>
   );
 }

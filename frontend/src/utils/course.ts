@@ -1,4 +1,4 @@
-import type { Cohort, CohortStatus, CourseCategory, FundingType } from "../api/courses";
+import type { Cohort, CohortStatus, CourseCategory } from "../api/courses";
 
 // 과정·기수를 화면에 보여 줄 때 쓰는 이름표와 계산 (메인·목록·상세가 함께 쓴다)
 
@@ -21,10 +21,8 @@ export const COHORT_STATUS_LABEL: Record<CohortStatus, string> = {
   CANCELED: "폐강",
 };
 
-export const FUNDING_LABEL: Record<FundingType, string> = {
-  SELF: "자비",
-  GOVERNMENT: "국비지원",
-};
+/** 커리어핏의 모든 과정은 국비지원(내일배움카드) 과정이다. 기수마다 국비/자비를 나누지 않는다. */
+export const FUNDING_LABEL = "국비지원";
 
 export const isCategory = (value: string | null): value is CourseCategory =>
   CATEGORIES.includes(value as CourseCategory);

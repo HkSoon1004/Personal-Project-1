@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 
 /**
  * 기수 (cohort 테이블). "백엔드 12기"처럼 실제로 모집·결제되는 단위다.
+ * 커리어핏의 모든 과정은 국비지원(내일배움카드) 과정이라 기수마다 국비/자비를 나누지 않는다. (2026-12-02)
  * ERD의 CHECK 제약(정원·기간·가격)을 만들 때 먼저 검사해서, 잘못된 기수는 처음부터 만들어지지 않게 한다.
  */
 public class Cohort {
@@ -26,12 +27,11 @@ public class Cohort {
     private final int reservedCount;
     /** 가격 (원) */
     private final long price;
-    private final FundingType fundingType;
     private final CohortStatus status;
 
     private Cohort(Long id, long courseId, int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
                    LocalDate startDate, LocalDate endDate, int capacity, int minCapacity, int reservedCount,
-                   long price, FundingType fundingType, CohortStatus status) {
+                   long price, CohortStatus status) {
         this.id = id;
         this.courseId = courseId;
         this.generation = generation;
@@ -43,17 +43,16 @@ public class Cohort {
         this.minCapacity = minCapacity;
         this.reservedCount = reservedCount;
         this.price = price;
-        this.fundingType = fundingType;
         this.status = status;
     }
 
     /** 새 기수. 아직 아무도 자리를 잡지 않았고(reservedCount 0), 상태는 모집 전(SCHEDULED)이다. */
     public static Cohort register(long courseId, int generation, LocalDateTime recruitStartAt,
                                   LocalDateTime recruitEndAt, LocalDate startDate, LocalDate endDate,
-                                  int capacity, int minCapacity, long price, FundingType fundingType) {
+                                  int capacity, int minCapacity, long price) {
         validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price);
         return new Cohort(null, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, 0, price, fundingType, CohortStatus.SCHEDULED);
+                capacity, minCapacity, 0, price, CohortStatus.SCHEDULED);
     }
 
     private static void validate(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
@@ -85,7 +84,7 @@ public class Cohort {
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Cohort withId(long id) {
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, fundingType, status);
+                capacity, minCapacity, reservedCount, price, status);
     }
 
     /**
@@ -94,13 +93,13 @@ public class Cohort {
      */
     public Cohort changeDetails(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
                                 LocalDate startDate, LocalDate endDate, int capacity, int minCapacity,
-                                long price, FundingType fundingType) {
+                                long price) {
         validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price);
         if (capacity < reservedCount) {
             throw invalid("정원은 이미 찬 자리(" + reservedCount + "명)보다 적을 수 없습니다.");
         }
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, fundingType, status);
+                capacity, minCapacity, reservedCount, price, status);
     }
 
     /**
@@ -114,7 +113,7 @@ public class Cohort {
                     status + "에서 " + target + "(으)로 바꿀 수 없습니다.");
         }
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, fundingType, target);
+                capacity, minCapacity, reservedCount, price, target);
     }
 
     /** 지금 상태에서 바꿀 수 있는 다음 상태. 더 갈 곳이 없으면 null */
@@ -137,7 +136,7 @@ public class Cohort {
             throw invalid("찬 자리는 0 이상, 정원 이하여야 합니다.");
         }
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, fundingType, status);
+                capacity, minCapacity, reservedCount, price, status);
     }
 
     /** 남은 자리 = 정원 - (선점 중 + 결제 완료) */
@@ -187,10 +186,6 @@ public class Cohort {
 
     public long getPrice() {
         return price;
-    }
-
-    public FundingType getFundingType() {
-        return fundingType;
     }
 
     public CohortStatus getStatus() {

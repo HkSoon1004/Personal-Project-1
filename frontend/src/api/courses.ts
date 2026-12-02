@@ -7,14 +7,11 @@ export type CourseCategory = "BACKEND" | "FRONTEND" | "DESIGN" | "PM";
 
 export type CohortStatus = "SCHEDULED" | "RECRUITING" | "CLOSED" | "IN_PROGRESS" | "FINISHED" | "CANCELED";
 
-export type FundingType = "SELF" | "GOVERNMENT";
-
 export type Cohort = {
   id: number;
   /** 기수 번호 (12기 → 12) */
   generation: number;
   status: CohortStatus;
-  fundingType: FundingType;
   recruitStartAt: string;
   recruitEndAt: string;
   startDate: string;
