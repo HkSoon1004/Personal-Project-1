@@ -37,6 +37,8 @@ export default function Header() {
   const { loading, member, logout } = useAuth();
   const navigate = useNavigate();
   const loggedIn = member !== null;
+  // 관리자는 지원·결제를 하지 않으므로 마이페이지 대신 관리자 화면 링크를 보여 준다.
+  const accountLink = member?.role === "ADMIN" ? { to: "/admin", label: "관리자" } : { to: "/my", label: "마이페이지" };
 
   const handleLogout = async () => {
     close();
@@ -95,8 +97,8 @@ export default function Header() {
             <div className={`hidden md:flex items-center gap-sm ${loading ? "invisible" : ""}`}>
               {loggedIn ? (
                 <>
-                  <NavLink to="/my" className={pillLinkClass}>
-                    마이페이지
+                  <NavLink to={accountLink.to} className={pillLinkClass}>
+                    {accountLink.label}
                   </NavLink>
                   <button
                     type="button"
@@ -150,8 +152,8 @@ export default function Header() {
               <div className="grid grid-cols-2 gap-xs pt-md mt-xs border-t border-hairline-soft">
                 {loggedIn ? (
                   <>
-                    <Link to="/my" onClick={close} className="inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink min-h-10 rounded-md">
-                      마이페이지
+                    <Link to={accountLink.to} onClick={close} className="inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink min-h-10 rounded-md">
+                      {accountLink.label}
                     </Link>
                     <button type="button" onClick={handleLogout} className="inline-flex items-center justify-center font-button text-button text-ink-muted min-h-10 rounded-md">
                       로그아웃

@@ -1,7 +1,8 @@
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
+import { useAuth } from "../hooks/useAuth";
 import Logo from "./Logo";
 
-// TODO: 지원자 심사 메뉴의 기수 ID(12)는 시안의 예시 값이다. API 연동 시 기수 선택 흐름으로 바꾼다.
+// TODO: 지원자 심사 메뉴의 기수 ID(12)는 시안의 예시 값이다. M3(지원과 심사)에서 기수 선택 흐름으로 바꾼다.
 const menus = [
   { to: "/admin", label: "대시보드" },
   { to: "/admin/courses", label: "과정 관리" },
@@ -15,8 +16,18 @@ const menuClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink hover:bg-canvas"
   }`;
 
+const logoutClass = "font-caption text-caption text-ink-muted hover:text-ink";
+
 // md 이상: 왼쪽 세로 사이드바 / md 미만(모바일): 상단 바 + 가로로 스크롤되는 메뉴
 export default function AdminSidebar() {
+  const { member, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
+
   return (
     <aside className="w-full md:w-60 shrink-0 bg-surface-1 border-b md:border-b-0 md:border-r border-hairline md:min-h-screen flex flex-col md:justify-between p-md md:p-lg">
       <div className="flex flex-col gap-md md:gap-xl">
@@ -27,9 +38,9 @@ export default function AdminSidebar() {
               관리자
             </span>
           </Link>
-          <Link to="/logout" className="md:hidden font-caption text-caption text-ink-muted hover:text-ink">
+          <button type="button" onClick={handleLogout} className={`md:hidden ${logoutClass}`}>
             로그아웃
-          </Link>
+          </button>
         </div>
         <nav
           aria-label="관리자 메뉴"
@@ -44,10 +55,10 @@ export default function AdminSidebar() {
         </nav>
       </div>
       <div className="hidden md:flex pt-md border-t border-hairline-soft items-center justify-between">
-        <span className="font-body text-body-sm text-ink">운영자 김민수</span>
-        <Link to="/logout" className="font-caption text-caption text-ink-muted hover:text-ink">
+        <span className="font-body text-body-sm text-ink">{member?.name ?? "관리자"}</span>
+        <button type="button" onClick={handleLogout} className={logoutClass}>
           로그아웃
-        </Link>
+        </button>
       </div>
     </aside>
   );

@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import RequireAdmin from "./components/RequireAdmin";
 import RequireLogin from "./components/RequireLogin";
 import AdminLayout from "./layouts/AdminLayout";
 import UserLayout from "./layouts/UserLayout";
@@ -53,14 +54,20 @@ export const routes: RouteObject[] = [
     ],
   },
   {
+    // 관리자 화면: 비로그인은 로그인 화면으로, 일반 회원은 안내 화면으로 (components/RequireAdmin.tsx)
     path: "/admin",
-    element: <AdminLayout />,
+    element: <RequireAdmin />,
     children: [
-      { index: true, element: <AdminDashboardPage /> }, // A-01
-      { path: "courses", element: <AdminCoursesPage /> }, // A-02
-      { path: "cohorts", element: <AdminCohortsPage /> }, // A-03
-      { path: "cohorts/:cohortId/applications", element: <AdminApplicationsPage /> }, // A-04
-      { path: "payments", element: <AdminPaymentsPage /> }, // A-05
+      {
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <AdminDashboardPage /> }, // A-01
+          { path: "courses", element: <AdminCoursesPage /> }, // A-02
+          { path: "cohorts", element: <AdminCohortsPage /> }, // A-03
+          { path: "cohorts/:cohortId/applications", element: <AdminApplicationsPage /> }, // A-04
+          { path: "payments", element: <AdminPaymentsPage /> }, // A-05
+        ],
+      },
     ],
   },
 ];
