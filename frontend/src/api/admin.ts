@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import type { ApplicationAnswers, ApplicationStatus } from "./applications";
 import type { CohortStatus, CourseCategory, CourseDetail } from "./courses";
 
 // 관리자 과정·기수 API (docs/api.md "관리자 과정·기수"). 관리자가 아니면 백엔드가 401/403으로 막는다.
@@ -85,4 +86,39 @@ export function updateCohort(cohortId: number, input: CohortInput) {
 
 export function changeCohortStatus(cohortId: number, status: CohortStatus) {
   return apiFetch<AdminCohort>(`/api/admin/cohorts/${cohortId}/status`, { method: "PATCH", body: { status } });
+}
+
+// ---- 지원자 심사 (docs/api.md "관리자 지원자 심사") ----
+
+/** 관리자 화면의 지원서 한 건. 회원용 응답과 달리 지원자 연락처가 들어 있다. */
+export type AdminApplication = {
+  id: number;
+  status: ApplicationStatus;
+  appliedAt: string;
+  reviewedAt: string | null;
+  paymentDueAt: string | null;
+  answers: ApplicationAnswers;
+  applicant: { id: number; name: string; email: string; phone: string };
+};
+
+export type CohortApplications = {
+  cohort: AdminCohort;
+  /** 상태별 지원서 수 (상태 필터와 상관없이 기수 전체 기준) */
+  counts: Record<ApplicationStatus, number>;
+  /** 최근에 지원한 순 */
+  applications: AdminApplication[];
+};
+
+export type ReviewResult = "ACCEPTED" | "REJECTED";
+
+export function fetchCohortApplications(cohortId: number, status?: ApplicationStatus) {
+  const query = status ? `?status=${status}` : "";
+  return apiFetch<CohortApplications>(`/api/admin/cohorts/${cohortId}/applications${query}`);
+}
+
+export function reviewApplication(applicationId: number, result: ReviewResult) {
+  return apiFetch<AdminApplication>(`/api/admin/applications/${applicationId}/review`, {
+    method: "PATCH",
+    body: { result },
+  });
 }

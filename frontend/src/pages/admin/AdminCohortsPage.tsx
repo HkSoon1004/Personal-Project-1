@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import type { AdminCohort, CohortInput } from "../../api/admin";
 import { errorMessage } from "../../api/client";
 import type { CohortStatus } from "../../api/courses";
@@ -188,6 +189,9 @@ export default function AdminCohortsPage() {
                             → {COHORT_STATUS_LABEL[c.nextStatus]}
                           </button>
                         )}
+                        <Link to={`/admin/cohorts/${c.id}/applications`} className="font-caption text-caption text-ink underline whitespace-nowrap">
+                          지원자
+                        </Link>
                         <button type="button" onClick={() => select(c)} className="font-caption text-caption text-ink underline whitespace-nowrap">
                           수정
                         </button>

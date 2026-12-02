@@ -1,17 +1,19 @@
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import Logo from "./Logo";
 
-// TODO: 지원자 심사 메뉴의 기수 ID(12)는 시안의 예시 값이다. M3(지원과 심사)에서 기수 선택 흐름으로 바꾼다.
+// 지원자 심사는 기수마다 화면이 있다 (/admin/cohorts/{id}/applications).
+// 메뉴는 /admin/applications로 가고, 그 화면이 모집 중인 기수의 심사 화면으로 보낸다 (AdminApplicationsEntry).
+// alsoActive: 메뉴 주소와 다르지만 그 메뉴를 강조할 경로
 const menus = [
   { to: "/admin", label: "대시보드" },
   { to: "/admin/courses", label: "과정 관리" },
   { to: "/admin/cohorts", label: "기수 관리" },
-  { to: "/admin/cohorts/12/applications", label: "지원자 심사" },
+  { to: "/admin/applications", label: "지원자 심사", alsoActive: /^\/admin\/cohorts\/\d+\/applications$/ },
   { to: "/admin/payments", label: "결제·환불 관리" },
 ];
 
-const menuClass = ({ isActive }: { isActive: boolean }) =>
+const menuClass = (isActive: boolean) =>
   `shrink-0 whitespace-nowrap font-body text-body-sm px-sm py-sm rounded-md ${
     isActive ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink hover:bg-canvas"
   }`;
@@ -22,6 +24,7 @@ const logoutClass = "font-caption text-caption text-ink-muted hover:text-ink";
 export default function AdminSidebar() {
   const { member, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const handleLogout = async () => {
     await logout();
@@ -50,8 +53,13 @@ export default function AdminSidebar() {
           className="flex md:flex-col gap-xxs overflow-x-auto -mx-md px-md md:mx-0 md:px-0"
         >
           {menus.map((menu) => (
-            // end: 하위 경로(/admin/cohorts/12/...)에서 상위 메뉴까지 함께 강조되지 않게 한다
-            <NavLink key={menu.to} to={menu.to} end className={menuClass}>
+            // end: 하위 경로(/admin/cohorts/12/...)에서 상위 메뉴(기수 관리)까지 함께 강조되지 않게 한다
+            <NavLink
+              key={menu.to}
+              to={menu.to}
+              end
+              className={({ isActive }) => menuClass(isActive || (menu.alsoActive?.test(pathname) ?? false))}
+            >
               {menu.label}
             </NavLink>
           ))}

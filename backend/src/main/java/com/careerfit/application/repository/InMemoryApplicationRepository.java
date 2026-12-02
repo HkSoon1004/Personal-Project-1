@@ -62,4 +62,12 @@ public class InMemoryApplicationRepository implements ApplicationRepository {
                 .sorted(NEWEST_FIRST)
                 .toList();
     }
+
+    @Override
+    public synchronized List<CohortApplication> findByCohortId(long cohortId) {
+        return applicationsById.values().stream()
+                .filter(app -> app.getCohortId() == cohortId)
+                .sorted(NEWEST_FIRST)
+                .toList();
+    }
 }

@@ -1,9 +1,13 @@
 package com.careerfit;
 
+import com.careerfit.application.controller.AdminApplicationController;
 import com.careerfit.application.controller.ApplicationController;
 import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.application.repository.InMemoryApplicationRepository;
+import com.careerfit.application.service.AdminApplicationService;
+import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.application.service.ApplicationService;
+import com.careerfit.global.mail.LoggingMailer;
 import com.careerfit.cohort.controller.AdminCohortController;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
@@ -81,6 +85,10 @@ public final class Application {
         AdminCohortService adminCohortService = new AdminCohortService(cohortRepository, courseRepository);
         ApplicationService applicationService =
                 new ApplicationService(applicationRepository, cohortRepository, courseRepository, clock);
+        // 메일: M4에서 실제 메일 서비스 구현으로 바꾼다. 지금은 보낼 내용을 로그에 남긴다.
+        ApplicationNotifier applicationNotifier = new ApplicationNotifier(new LoggingMailer());
+        AdminApplicationService adminApplicationService = new AdminApplicationService(applicationRepository,
+                cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
@@ -93,6 +101,7 @@ public final class Application {
         new AdminCourseController(adminCourseService).registerRoutes(router);
         new AdminCohortController(adminCohortService).registerRoutes(router);
         new ApplicationController(applicationService).registerRoutes(router);
+        new AdminApplicationController(adminApplicationService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

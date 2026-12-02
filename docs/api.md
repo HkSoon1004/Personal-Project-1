@@ -396,3 +396,54 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 한 단계씩 앞으로만 바꿀 수 있다: `SCHEDULED → RECRUITING → CLOSED → IN_PROGRESS → FINISHED`.
 건너뛰기·되돌리기·같은 상태, 그리고 폐강(`CANCELED`, 2차 폐강 배치가 처리)은 `400 INVALID_COHORT_STATUS`.
 `200 OK` → 바뀐 기수 (기수 목록의 한 항목과 같은 형식)
+
+## 관리자 지원자 심사 (FR-REV-01~04)
+
+- 관리자만 쓸 수 있다. 비로그인 `401 UNAUTHORIZED`, 일반 회원 `403 FORBIDDEN`
+- 심사는 한 명씩 한다 (2026-12-02 결정, 일괄 처리 없음)
+- 합격자 수는 정원을 넘을 수 있다 (FR-REV-04). 자리는 결제를 시작할 때 선점한다 (M4)
+
+### GET `/api/admin/cohorts/{cohortId}/applications?status=SUBMITTED` 기수별 지원자 목록 (A-04)
+
+`status`는 빼면 전체. 지원서 상태가 아닌 값은 `400 INVALID_INPUT`, 없는 기수는 `404 NOT_FOUND`
+
+`200 OK`
+
+```json
+{
+  "cohort": { /* 관리자 기수 목록 응답과 같은 형식 (courseTitle, capacity, reservedCount 등) */ },
+  "counts": {
+    "SUBMITTED": 14, "ACCEPTED": 6, "CONFIRMED": 22, "COMPLETED": 0,
+    "CANCELED": 1, "REJECTED": 3, "EXPIRED": 0, "REFUNDED": 0
+  },
+  "applications": [
+    {
+      "id": 12,
+      "status": "SUBMITTED",
+      "appliedAt": "2026-12-02T14:05:11",
+      "reviewedAt": null,
+      "paymentDueAt": null,
+      "answers": { "motivation": "...", "experience": null, "channel": "SEARCH" },
+      "applicant": { "id": 3, "name": "김서연", "email": "seoyeon@example.com", "phone": "01048219034" }
+    }
+  ]
+}
+```
+
+- `counts`: 상태별 지원서 수. `status` 필터와 상관없이 기수 전체를 세고, 모든 상태가 들어 있다
+- `applications`: `status`에 맞는 지원서. 최근에 지원한 순. 지원자 주소는 넣지 않는다
+
+### PATCH `/api/admin/applications/{applicationId}/review` 합격·불합격 (FR-REV-02, 03)
+
+```json
+{ "result": "ACCEPTED" }
+```
+
+`result`: `ACCEPTED`(합격) 또는 `REJECTED`(불합격). 다른 값이나 빈 값은 `400 INVALID_INPUT`
+
+`200 OK` → 바뀐 지원서 (목록의 `applications` 항목과 같은 형식)
+
+- 합격하면 `paymentDueAt` = 심사 시각 + 72시간. `reviewedAt`은 합격·불합격 모두 기록한다
+- 심사중(`SUBMITTED`)이 아니면 `400 INVALID_APPLICATION_STATUS` (이미 심사했거나 회원이 취소한 지원서)
+- 없는 지원서는 `404 NOT_FOUND`
+- 처리 후 회원에게 안내 메일을 보낸다 (FR-NTF-01). **M3에서는 실제로 보내지 않고 서버 로그에 내용을 남긴다** (`LoggingMailer`, 받는 사람 이메일은 일부 가림). 메일이 실패해도 심사 결과는 저장된다

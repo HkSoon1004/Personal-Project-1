@@ -6,11 +6,15 @@ import {
   fetchAdminCohorts,
   fetchAdminCourse,
   fetchAdminCourses,
+  fetchCohortApplications,
+  reviewApplication,
   updateCohort,
   updateCourse,
   type CohortInput,
   type CourseInput,
+  type ReviewResult,
 } from "../api/admin";
+import type { ApplicationStatus } from "../api/applications";
 import type { CohortStatus } from "../api/courses";
 
 // 관리자 화면의 서버 데이터. 저장(mutation)에 성공하면 관련 목록을 "오래됨"으로 표시해 다시 받아 오게 한다.
@@ -68,5 +72,25 @@ export function useChangeCohortStatus() {
     mutationFn: ({ cohortId, status }: { cohortId: number; status: CohortStatus }) =>
       changeCohortStatus(cohortId, status),
     onSuccess: invalidate,
+  });
+}
+
+/** 기수별 지원자 목록 (A-04). 심사 화면은 항상 최신 상태로 본다. */
+export function useCohortApplications(cohortId: number, status?: ApplicationStatus) {
+  return useQuery({
+    queryKey: ["admin", "applications", cohortId, status ?? "ALL"],
+    queryFn: () => fetchCohortApplications(cohortId, status),
+    enabled: Number.isInteger(cohortId) && cohortId > 0,
+    staleTime: 0,
+  });
+}
+
+/** 합격·불합격. 성공하면 그 기수의 목록(모든 상태 탭)과 개수를 다시 받는다. */
+export function useReviewApplication(cohortId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ applicationId, result }: { applicationId: number; result: ReviewResult }) =>
+      reviewApplication(applicationId, result),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "applications", cohortId] }),
   });
 }

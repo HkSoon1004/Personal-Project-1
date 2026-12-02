@@ -17,7 +17,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import PaymentPage from "./pages/PaymentPage";
 import PaymentResultPage from "./pages/PaymentResultPage";
 import SignupPage from "./pages/SignupPage";
-import AdminApplicationsPage from "./pages/admin/AdminApplicationsPage";
+import AdminApplicationsPage, { AdminApplicationsEntry } from "./pages/admin/AdminApplicationsPage";
 import AdminCohortsPage from "./pages/admin/AdminCohortsPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
@@ -64,6 +64,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <AdminDashboardPage /> }, // A-01
           { path: "courses", element: <AdminCoursesPage /> }, // A-02
           { path: "cohorts", element: <AdminCohortsPage /> }, // A-03
+          { path: "applications", element: <AdminApplicationsEntry /> }, // A-04 사이드바 입구: 모집 중인 기수로 보낸다
           { path: "cohorts/:cohortId/applications", element: <AdminApplicationsPage /> }, // A-04
           { path: "payments", element: <AdminPaymentsPage /> }, // A-05
         ],
