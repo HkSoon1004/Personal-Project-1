@@ -1,0 +1,60 @@
+import type { Cohort, CohortStatus, CourseCategory, FundingType } from "../api/courses";
+
+// 과정·기수를 화면에 보여 줄 때 쓰는 이름표와 계산 (메인·목록·상세가 함께 쓴다)
+
+/** 분야 탭 순서와 한글 이름 */
+export const CATEGORIES: CourseCategory[] = ["BACKEND", "FRONTEND", "DESIGN", "PM"];
+
+export const CATEGORY_LABEL: Record<CourseCategory, string> = {
+  BACKEND: "백엔드",
+  FRONTEND: "프론트엔드",
+  DESIGN: "UI/UX 디자인",
+  PM: "PM",
+};
+
+export const COHORT_STATUS_LABEL: Record<CohortStatus, string> = {
+  SCHEDULED: "모집예정",
+  RECRUITING: "모집중",
+  CLOSED: "모집 마감",
+  IN_PROGRESS: "교육 진행중",
+  FINISHED: "교육 종료",
+  CANCELED: "폐강",
+};
+
+export const FUNDING_LABEL: Record<FundingType, string> = {
+  SELF: "자비",
+  GOVERNMENT: "국비지원",
+};
+
+export const isCategory = (value: string | null): value is CourseCategory =>
+  CATEGORIES.includes(value as CourseCategory);
+
+export const formatPrice = (won: number) => `${won.toLocaleString("ko-KR")}원`;
+
+/** "2027-01-04" 또는 "2026-12-15T23:59:59" → "2027.01.04" */
+export const formatDate = (value: string) => value.slice(0, 10).replace(/-/g, ".");
+
+/** 지금 서울 날짜 "2026-12-02" (사용자 컴퓨터 시간대와 상관없이 서울 기준) */
+const todayInSeoul = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+
+/** 모집 마감일까지 남은 일수. 마감일 당일은 0, 이미 지났으면 음수 */
+export function daysUntilRecruitEnd(cohort: Cohort): number {
+  const toUtcDay = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
+  return Math.round((toUtcDay(cohort.recruitEndAt) - toUtcDay(todayInSeoul())) / 86_400_000);
+}
+
+/** 배지 문구: "D-15", 당일은 "D-DAY". 마감이 지났으면 null */
+export function ddayLabel(cohort: Cohort): string | null {
+  const days = daysUntilRecruitEnd(cohort);
+  if (days < 0) return null;
+  return days === 0 ? "D-DAY" : `D-${days}`;
+}
+
+/** 과정 카드·상세에서 먼저 보여 줄 기수: 모집중 → 모집예정 → 그 외(가장 최근 기수) */
+export function representativeCohort(cohorts: Cohort[]): Cohort | undefined {
+  return (
+    cohorts.find((c) => c.status === "RECRUITING") ??
+    cohorts.find((c) => c.status === "SCHEDULED") ??
+    cohorts[cohorts.length - 1]
+  );
+}

@@ -48,7 +48,7 @@ export default function Header() {
     <header className="sticky top-0 z-30">
       {/* 모집 안내 띠 */}
       <Link
-        to="/courses/backend-spring-12"
+        to="/courses/1"
         onClick={close}
         className="block bg-inverse-canvas text-inverse-ink hover:bg-primary transition-colors duration-state-change"
       >

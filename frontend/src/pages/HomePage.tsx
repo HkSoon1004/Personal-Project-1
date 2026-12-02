@@ -2,32 +2,63 @@ import { Link } from "react-router";
 import HeroImage from "../components/HeroImage";
 import HomeFaq from "../components/HomeFaq";
 import HomeIntro from "../components/HomeIntro";
-import { formatPrice, recruitingCourses } from "../data/courses";
+import type { CourseSummary } from "../api/courses";
+import { ErrorState, LoadingState } from "../components/QueryState";
+import { useCourses } from "../hooks/useCourses";
+import { CATEGORY_LABEL, ddayLabel, formatDate, formatPrice } from "../utils/course";
 
-// 지금 모집 중인 기수: src/data/courses.ts에서 모집중 기수만 뽑아 마감이 가까운 순으로 보여 준다
+// 지금 모집 중인 기수: GET /api/courses에서 모집중 기수만 뽑아 마감이 가까운 순으로 보여 준다
 type Cohort = {
   to: string;
   tag: string;
   title: string;
   summary: string;
+  recruitEndAt: string;
   deadline: string;
-  dday: number;
+  dday: string | null;
   left: number;
   capacity: number;
   price: string;
 };
 
-const COHORTS: Cohort[] = recruitingCourses().map(({ course, cohort }) => ({
-  to: `/courses/${course.slug}`,
-  tag: `${course.category} · ${cohort.no}기`,
-  title: course.title,
-  summary: course.summary,
-  deadline: cohort.recruitEnd,
-  dday: cohort.dday ?? 0,
-  left: cohort.left,
-  capacity: cohort.capacity,
-  price: formatPrice(cohort.price),
-}));
+function recruitingCohorts(courses: CourseSummary[]): Cohort[] {
+  return courses
+    .flatMap((course) =>
+      course.cohorts
+        .filter((cohort) => cohort.status === "RECRUITING")
+        .map((cohort) => ({
+          to: `/courses/${course.id}`,
+          tag: `${CATEGORY_LABEL[course.category]} · ${cohort.generation}기`,
+          title: course.title,
+          summary: course.summary,
+          recruitEndAt: cohort.recruitEndAt,
+          deadline: formatDate(cohort.recruitEndAt),
+          dday: ddayLabel(cohort),
+          left: cohort.remainingSeats,
+          capacity: cohort.capacity,
+          price: formatPrice(cohort.price),
+        })),
+    )
+    .sort((a, b) => a.recruitEndAt.localeCompare(b.recruitEndAt));
+}
+
+function RecruitingCohorts() {
+  const { data, isPending, isError, error, refetch } = useCourses();
+  if (isPending) return <LoadingState label="모집 중인 과정을 불러오는 중이에요." />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
+
+  const cohorts = recruitingCohorts(data);
+  if (cohorts.length === 0) {
+    return <p className="font-body text-body text-ink-muted py-xxl text-center">지금은 모집 중인 과정이 없어요. 다음 기수를 준비하고 있어요.</p>;
+  }
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+      {cohorts.map((c) => (
+        <RecruitingCard key={c.to} cohort={c} />
+      ))}
+    </div>
+  );
+}
 
 // 평소에는 밝은 카드(읽기 편하게), 마우스를 올리면 어두운 카드로 바뀌어 강조된다.
 function RecruitingCard({ cohort: c }: { cohort: Cohort }) {
@@ -46,7 +77,7 @@ function RecruitingCard({ cohort: c }: { cohort: Cohort }) {
           <span className="inline-flex items-center gap-xs">
             <span className="w-2 h-2 rounded-full bg-semantic-success" aria-hidden="true"></span>
             <span className="font-caption text-caption">모집중</span>
-            <span className="font-mono text-mono bg-accent text-on-primary px-xs rounded-xs tabular-nums">D-{c.dday}</span>
+            {c.dday && <span className="font-mono text-mono bg-accent text-on-primary px-xs rounded-xs tabular-nums">{c.dday}</span>}
           </span>
         </div>
         <h3 className="font-card text-card-title">{c.title}</h3>
@@ -221,11 +252,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
-            {COHORTS.map((c) => (
-              <RecruitingCard key={c.to} cohort={c} />
-            ))}
-          </div>
+          <RecruitingCohorts />
         </section>
 
         {/* 4. 분야별로 보기 (Browse by Category) */}
@@ -236,7 +263,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-md">
-            <Link to="/courses?category=backend" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
+            <Link to="/courses?category=BACKEND" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
               <div className="flex flex-col gap-xxs">
                 <span className="font-card text-card-title text-ink">백엔드</span>
                 <span className="font-body text-body-sm text-ink-muted">Java · Spring · DB</span>
@@ -244,7 +271,7 @@ export default function HomePage() {
               <span className="material-symbols-outlined text-ink text-subhead" aria-hidden="true">arrow_forward</span>
             </Link>
 
-            <Link to="/courses?category=frontend" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
+            <Link to="/courses?category=FRONTEND" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
               <div className="flex flex-col gap-xxs">
                 <span className="font-card text-card-title text-ink">프론트엔드</span>
                 <span className="font-body text-body-sm text-ink-muted">React · TypeScript</span>
@@ -252,7 +279,7 @@ export default function HomePage() {
               <span className="material-symbols-outlined text-ink text-subhead" aria-hidden="true">arrow_forward</span>
             </Link>
 
-            <Link to="/courses?category=design" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
+            <Link to="/courses?category=DESIGN" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
               <div className="flex flex-col gap-xxs">
                 <span className="font-card text-card-title text-ink">UI/UX 디자인</span>
                 <span className="font-body text-body-sm text-ink-muted">Figma · Design System</span>
@@ -260,7 +287,7 @@ export default function HomePage() {
               <span className="material-symbols-outlined text-ink text-subhead" aria-hidden="true">arrow_forward</span>
             </Link>
 
-            <Link to="/courses?category=pm" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
+            <Link to="/courses?category=PM" className="bg-surface-1 border border-hairline rounded-lg p-lg flex items-center justify-between gap-md hover:border-ink transition-colors duration-state-change">
               <div className="flex flex-col gap-xxs">
                 <span className="font-card text-card-title text-ink">PM</span>
                 <span className="font-body text-body-sm text-ink-muted">기획 · 데이터 · 로드맵</span>
