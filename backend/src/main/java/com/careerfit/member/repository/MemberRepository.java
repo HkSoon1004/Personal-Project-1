@@ -12,6 +12,9 @@ public interface MemberRepository {
      */
     Member save(Member member);
 
+    /** 이미 저장된 회원을 바꾼 내용으로 덮어쓴다. 없는 회원이면 NOT_FOUND. */
+    Member update(Member member);
+
     Optional<Member> findById(long id);
 
     Optional<Member> findByLoginId(String loginId);

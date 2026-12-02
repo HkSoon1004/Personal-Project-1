@@ -55,6 +55,16 @@ public class Member {
                 "00000", "관리자 계정", null, Role.ADMIN, now, now);
     }
 
+    /**
+     * 내 정보 수정 (FR-MEM-04). 이름·연락처·주소만 바꾼 새 회원을 돌려준다.
+     * 아이디·이메일·비밀번호·권한·가입 시각은 그대로 두고, 수정 시각만 now로 바꾼다.
+     */
+    public Member changeProfile(String name, String phone, String zipCode, String address, String addressDetail,
+                                LocalDateTime now) {
+        return new Member(id, loginId, email, passwordHash, name, phone, zipCode, address, addressDetail,
+                role, createdAt, now);
+    }
+
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Member withId(long id) {
         return new Member(id, loginId, email, passwordHash, name, phone, zipCode, address, addressDetail,

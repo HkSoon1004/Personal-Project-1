@@ -1,7 +1,12 @@
 import { Link } from "react-router";
+import ProfileForm from "../components/ProfileForm";
+import { useAuth } from "../hooks/useAuth";
 
 // 원본 시안: docs/design/stitch/u_07_my/code.html
 export default function MyPage() {
+  // RequireLogin 안에서만 열리므로 member는 항상 있다.
+  const { member } = useAuth();
+
   return (
     <>
       <main className="flex-1 max-w-[1280px] w-full mx-auto px-lg py-xxl grid grid-cols-1 lg:grid-cols-12 gap-xxl items-start">
@@ -112,6 +117,12 @@ export default function MyPage() {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* 4. 내 정보 (FR-MEM-04): 시안에는 메뉴만 있어서 회원가입 폼 모양을 따라 만들었다. */}
+          <section id="profile" className="flex flex-col gap-lg scroll-mt-xxl">
+            <h2 className="font-headline text-headline text-ink">내 정보</h2>
+            {member && <ProfileForm member={member} />}
           </section>
         </div>
       </main>

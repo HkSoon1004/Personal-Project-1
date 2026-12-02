@@ -6,12 +6,13 @@ import com.careerfit.global.error.ErrorCode;
 import com.careerfit.member.domain.Member;
 import com.careerfit.member.domain.MemberFields;
 import com.careerfit.member.dto.MemberResponse;
+import com.careerfit.member.dto.MemberUpdateRequest;
 import com.careerfit.member.dto.SignupRequest;
 import com.careerfit.member.repository.MemberRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
-/** 회원가입, 중복확인, 내 정보 조회 */
+/** 회원가입, 중복확인, 내 정보 조회·수정 */
 public class MemberService {
 
     private final MemberRepository memberRepository;
@@ -72,8 +73,24 @@ public class MemberService {
     }
 
     public MemberResponse getMember(long memberId) {
+        return MemberResponse.from(findMember(memberId));
+    }
+
+    /** 내 정보 수정 (FR-MEM-04). 이름·연락처·주소만 바꿀 수 있다. */
+    public MemberResponse updateMember(long memberId, MemberUpdateRequest request) {
+        Member changed = findMember(memberId).changeProfile(
+                request.name(),
+                request.phone(),
+                request.zipCode(),
+                request.address(),
+                request.addressDetail(),
+                LocalDateTime.now(clock)
+        );
+        return MemberResponse.from(memberRepository.update(changed));
+    }
+
+    private Member findMember(long memberId) {
         return memberRepository.findById(memberId)
-                .map(MemberResponse::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 }

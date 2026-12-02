@@ -159,6 +159,57 @@ class AuthApiTest {
     }
 
     @Test
+    void 내_정보를_수정하면_이름_연락처_주소만_바뀐다() throws Exception {
+        String cookie = signUpAndLogin();
+        Map<String, Object> update = Map.of(
+                "name", "김철수",
+                "phone", "010-9876-5432",
+                "zipCode", "04524",
+                "address", "서울시 중구 세종대로 110",
+                "addressDetail", " ",
+                // 바꿀 수 없는 값은 보내도 무시된다
+                "loginId", "hacker",
+                "email", "hacker@example.com"
+        );
+
+        HttpResponse<String> response = patch("/api/me", update, cookie);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode body = JSON.readTree(response.body());
+        assertThat(body.get("name").asText()).isEqualTo("김철수");
+        assertThat(body.get("phone").asText()).isEqualTo("01098765432");
+        assertThat(body.get("zipCode").asText()).isEqualTo("04524");
+        assertThat(body.get("address").asText()).isEqualTo("서울시 중구 세종대로 110");
+        assertThat(body.get("addressDetail").isNull()).isTrue();
+        assertThat(body.get("loginId").asText()).isEqualTo("user01");
+        assertThat(body.get("email").asText()).isEqualTo("user01@example.com");
+
+        // 다시 조회해도 바뀐 값이 나오고, 같은 비밀번호로 계속 로그인할 수 있다
+        assertThat(JSON.readTree(get("/api/me", cookie).body()).get("name").asText()).isEqualTo("김철수");
+        assertThat(post("/api/auth/login", Map.of("loginId", "user01", "password", "password1"), null)
+                .statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void 내_정보_수정_값이_규칙에_맞지_않으면_400이고_아무것도_바뀌지_않는다() throws Exception {
+        String cookie = signUpAndLogin();
+
+        HttpResponse<String> response = patch("/api/me",
+                Map.of("name", "김철수", "phone", "1234", "zipCode", "04524", "address", "서울시"), cookie);
+
+        assertError(response, 400, "INVALID_INPUT");
+        assertThat(JSON.readTree(get("/api/me", cookie).body()).get("name").asText()).isEqualTo("홍길동");
+    }
+
+    @Test
+    void 로그인하지_않고_내_정보를_수정하면_401() throws Exception {
+        HttpResponse<String> response = patch("/api/me",
+                Map.of("name", "김철수", "phone", "01098765432", "zipCode", "04524", "address", "서울시"), null);
+
+        assertError(response, 401, "UNAUTHORIZED");
+    }
+
+    @Test
     void 관리자_환경_변수가_있으면_서버_시작_시_관리자로_로그인할_수_있다() throws Exception {
         server.stop();
         server = Application.start(new AppConfig(0, false, new AdminAccount("admin", "admin1234")),
@@ -185,6 +236,23 @@ class AuthApiTest {
     }
 
     // ---- 도우미 ----
+
+    /** SIGNUP으로 가입하고 로그인한 뒤, 다음 요청에 붙일 쿠키를 돌려준다. */
+    private String signUpAndLogin() throws Exception {
+        post("/api/auth/signup", SIGNUP, null);
+        return cookieHeader(post("/api/auth/login", Map.of("loginId", "user01", "password", "password1"), null)
+                .headers().firstValue("Set-Cookie").orElseThrow());
+    }
+
+    private HttpResponse<String> patch(String path, Object body, String cookie) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)));
+        if (cookie != null) {
+            builder.header("Cookie", cookie);
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
 
     private HttpResponse<String> post(String path, Object body, String cookie) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path))

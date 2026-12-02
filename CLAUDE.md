@@ -123,6 +123,7 @@ docker compose up -d
 - [x] M1. 뼈대와 배포 파이프라인 (회원가입·로그인, Docker, GitHub Actions) (2026-12-01, 배포 주소에서 로그인 동작 확인)
   - [x] 백엔드 뼈대 + 회원가입·중복확인·로그인·로그아웃·내 정보 API (2026-12-01, 메모리 저장소, 명세는 `docs/api.md`)
   - [x] 프론트 로그인·회원가입 화면을 API와 연결 (2026-12-01, Vite 프록시, 로그인 상태는 `/api/me`로 확인, 회원 화면은 `RequireLogin`으로 보호)
+  - [x] 내 정보 수정 FR-MEM-04 `PATCH /api/me` + 마이페이지 "내 정보" 영역 (2026-12-02, 이름·연락처·주소만, 입력 칸은 `components/FormField.tsx`로 회원가입과 공유)
   - [x] Docker 이미지 + Render 배포 + Cloudflare에서 `/api` 프록시 (2026-12-01, 백엔드 https://careerfit-backend-kqt2.onrender.com, 절차는 `docs/deploy.md`)
 - [x] M2. 과정과 기수 (2026-12-02, 배포 사이트에서 관리자가 등록한 기수가 과정 상세에 노출되는 것 확인)
   - [x] 과정·기수 조회 API `GET /api/courses`, `/api/courses/{id}` (2026-12-02, 메모리 저장소 + 시작 데이터 `SampleData`. 상세 내용은 항목별 JSON으로 결정, `docs/erd.md`)

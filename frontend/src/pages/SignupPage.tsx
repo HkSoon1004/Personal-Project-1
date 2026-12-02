@@ -1,40 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { isEmailAvailable, isLoginIdAvailable, signup, type SignupInput } from "../api/auth";
 import { ApiError, errorMessage } from "../api/client";
 import AddressSearchDialog from "../components/AddressSearchDialog";
+import { Field, inputClass, sideButtonClass } from "../components/FormField";
 import { loadPostcode, toAddress, type PostcodeResult } from "../hooks/postcode";
 import { useAuth } from "../hooks/useAuth";
 
 // U-04 회원가입. 원본 시안: docs/design/stitch/u_04_login_signup/code.html
 // 입력값 규칙은 서버(docs/api.md "입력값 규칙")가 최종으로 검사하고, 틀리면 서버가 보낸 문구를 그대로 보여준다.
 // 주소는 카카오 우편번호 서비스로 검색한다. 서비스를 불러오지 못하면 직접 입력할 수 있도록 입력 칸은 열어 둔다.
-const inputClass =
-  "w-full bg-surface-1 border border-hairline rounded-md px-sm py-sm min-h-11 font-body text-body text-ink placeholder:text-ink-muted focus:border-ink focus:ring-0";
-const sideButtonClass =
-  "shrink-0 inline-flex items-center justify-center border border-hairline bg-surface-1 font-button text-button text-ink px-md min-h-11 rounded-md hover:bg-surface-2 disabled:opacity-60 disabled:cursor-not-allowed";
-
-type FieldProps = {
-  id: string;
-  label: string;
-  required?: boolean;
-  hint?: ReactNode;
-  children: ReactNode;
-};
-
-function Field({ id, label, required, hint, children }: FieldProps) {
-  return (
-    <div className="flex flex-col gap-xs">
-      <label htmlFor={id} className="font-body text-body-sm text-ink">
-        {label}
-        {required && " *"}
-      </label>
-      {children}
-      {hint}
-    </div>
-  );
-}
-
 /** 중복확인 결과. checkedValue는 "사용 가능"으로 확인된 값이고, 입력이 바뀌면 다시 확인해야 한다. */
 type CheckState = {
   checkedValue: string | null;

@@ -31,6 +31,15 @@ public class InMemoryMemberRepository implements MemberRepository {
     }
 
     @Override
+    public synchronized Member update(Member member) {
+        if (!membersById.containsKey(member.getId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "회원을 찾을 수 없습니다.");
+        }
+        membersById.put(member.getId(), member);
+        return member;
+    }
+
+    @Override
     public synchronized Optional<Member> findById(long id) {
         return Optional.ofNullable(membersById.get(id));
     }
