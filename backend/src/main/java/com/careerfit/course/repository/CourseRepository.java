@@ -11,6 +11,9 @@ public interface CourseRepository {
     /** 새 과정을 저장하고 id가 붙은 과정을 돌려준다. */
     Course save(Course course);
 
+    /** 이미 저장된 과정을 바꾼 값으로 덮어쓴다. */
+    Course update(Course course);
+
     Optional<Course> findById(long id);
 
     /**
@@ -19,4 +22,7 @@ public interface CourseRepository {
      * @param category null이면 모든 분야
      */
     List<Course> findPublic(CourseCategory category);
+
+    /** 비공개를 포함한 모든 과정 (관리자 화면용), id 순 */
+    List<Course> findAll();
 }

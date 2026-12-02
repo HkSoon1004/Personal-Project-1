@@ -45,6 +45,18 @@ public class Request {
         return pathVariables.get(name);
     }
 
+    /**
+     * /api/courses/{courseId} 같은 경로의 숫자 id.
+     * /api/courses/abc 처럼 숫자가 아니면 그런 대상이 없는 것으로 보고 404 NOT_FOUND.
+     */
+    public long pathId(String name) {
+        try {
+            return Long.parseLong(pathVariables.get(name));
+        } catch (NumberFormatException e) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+    }
+
     /** ?loginId=abc 의 값. 없으면 null */
     public String queryParam(String name) {
         return queryParams.get(name);

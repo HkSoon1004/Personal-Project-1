@@ -175,3 +175,118 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   "cohorts": [ /* 목록 응답의 기수와 같은 형식 */ ]
 }
 ```
+
+## 관리자 과정·기수 (FR-ADM-01~03)
+
+- 모두 관리자(`ADMIN`)만 호출할 수 있다. 비로그인은 `401 UNAUTHORIZED`, 일반 회원은 `403 FORBIDDEN`
+- 관리자 계정은 서버 시작 시 환경 변수 `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD`로 만든다 (`docs/deploy.md`)
+- 입력값이 규칙에 맞지 않으면 `400 INVALID_INPUT`이고, message에 어느 항목이 틀렸는지 적는다.
+
+### GET `/api/admin/courses` 과정 목록 (A-02)
+
+비공개 과정을 포함해 id 순으로 준다.
+
+```json
+[{ "id": 1, "title": "백엔드 자바 스프링 부트캠프", "category": "BACKEND", "isPublic": true, "cohortCount": 2 }]
+```
+
+### GET `/api/admin/courses/{courseId}` 과정 상세 (수정 폼용)
+
+사용자용 상세(`GET /api/courses/{id}`)와 같은 내용 + `isPublic`. 기수 목록은 없다. 없는 과정은 `404 NOT_FOUND`
+
+### POST `/api/admin/courses` 과정 등록 · PUT `/api/admin/courses/{courseId}` 과정 수정
+
+수정은 모든 항목을 다시 보낸다(덮어쓰기). **비공개 처리도 수정으로 한다** (`isPublic: false`).
+
+```json
+{
+  "title": "데이터 엔지니어링 부트캠프",
+  "category": "BACKEND",
+  "summary": "배치와 스트리밍 파이프라인 설계",
+  "lead": "데이터 파이프라인을 직접 설계하는 6개월 과정입니다.",
+  "description": "수집부터 적재, 서빙까지 경험합니다.",
+  "highlights": [{ "label": "실습 중심 커리큘럼", "value": "600시간" }],
+  "tools": ["Python", "Kafka"],
+  "curriculum": [{ "period": "1~2개월차", "title": "파이프라인 기초", "description": "배치 처리" }],
+  "targetAudience": "SQL 기초를 아는 분",
+  "faq": [{ "question": "...", "answer": "..." }],
+  "isPublic": true
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| title | 필수, 100자 이하 |
+| category | 필수, `BACKEND` / `FRONTEND` / `DESIGN` / `PM` |
+| summary · lead · description · targetAudience | 필수, 각각 255 · 500 · 5000 · 2000자 이하 |
+| highlights | 6개까지. label·value 각 30자 이하 |
+| tools | 20개까지. 각 30자 이하 |
+| curriculum | 12개까지. period 30자, title 100자, description 1000자 이하 |
+| faq | 20개까지. question 200자, answer 2000자 이하 |
+| isPublic | 빼면 `false`(비공개) |
+
+- 목록 항목을 빼고 보내면 빈 목록으로 저장한다. 모든 글자는 앞뒤 공백을 지운다.
+- 응답: 등록 `201 Created`, 수정 `200 OK`. 본문은 과정 상세와 같다.
+
+### GET `/api/admin/cohorts?courseId=1&status=RECRUITING` 기수 목록 (A-03)
+
+둘 다 선택. 과정 id, 기수 번호 순. `status`가 없는 값이면 `400 INVALID_INPUT`
+
+```json
+[
+  {
+    "id": 1,
+    "courseId": 1,
+    "courseTitle": "백엔드 자바 스프링 부트캠프",
+    "generation": 12,
+    "status": "RECRUITING",
+    "nextStatus": "CLOSED",
+    "fundingType": "SELF",
+    "recruitStartAt": "2026-11-20T00:00:00",
+    "recruitEndAt": "2026-12-15T23:59:59",
+    "startDate": "2027-01-04",
+    "endDate": "2027-06-25",
+    "capacity": 30,
+    "minCapacity": 10,
+    "reservedCount": 22,
+    "remainingSeats": 8,
+    "price": 4200000
+  }
+]
+```
+
+- `reservedCount`: 선점 중 + 결제 완료된 자리 수 (사용자 API에는 없다)
+- `nextStatus`: 상태 변경 버튼에 쓸 다음 상태. 더 바꿀 수 없으면 `null`
+
+### POST `/api/admin/cohorts` 기수 등록 · PUT `/api/admin/cohorts/{cohortId}` 기수 수정
+
+```json
+{
+  "courseId": 1,
+  "generation": 14,
+  "recruitStartAt": "2027-03-01T00:00:00",
+  "recruitEndAt": "2027-03-31T23:59:59",
+  "startDate": "2027-04-12",
+  "endDate": "2027-10-01",
+  "capacity": 30,
+  "minCapacity": 10,
+  "price": 4200000,
+  "fundingType": "SELF"
+}
+```
+
+- 모든 항목 필수. 새 기수는 `SCHEDULED`(모집 전), 찬 자리 0으로 시작한다.
+- 규칙: 모집 시작 < 모집 마감, 개강일 ≤ 종강일, 정원 ≥ 1, 1 ≤ 최소 개강 인원 ≤ 정원, 가격 ≥ 0 → 어기면 `400 INVALID_INPUT`
+- 같은 과정에 같은 기수 번호가 있으면 `409 DUPLICATE_COHORT_GENERATION`. 없는 과정은 `404 NOT_FOUND`
+- 수정: 상태와 찬 자리는 바뀌지 않는다. 기수의 과정(`courseId`)은 바꿀 수 없고, 정원을 찬 자리보다 줄일 수 없다 (`400 INVALID_INPUT`)
+- 응답: 등록 `201 Created`, 수정 `200 OK`. 본문은 기수 목록의 한 항목과 같다.
+
+### PATCH `/api/admin/cohorts/{cohortId}/status` 기수 상태 변경
+
+```json
+{ "status": "RECRUITING" }
+```
+
+한 단계씩 앞으로만 바꿀 수 있다: `SCHEDULED → RECRUITING → CLOSED → IN_PROGRESS → FINISHED`.
+건너뛰기·되돌리기·같은 상태, 그리고 폐강(`CANCELED`, 2차 폐강 배치가 처리)은 `400 INVALID_COHORT_STATUS`.
+`200 OK` → 바뀐 기수 (기수 목록의 한 항목과 같은 형식)

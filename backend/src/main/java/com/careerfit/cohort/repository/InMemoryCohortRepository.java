@@ -1,6 +1,7 @@
 package com.careerfit.cohort.repository;
 
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.global.error.BusinessException;
 import com.careerfit.global.error.ErrorCode;
 import java.util.Collection;
@@ -18,20 +19,45 @@ public class InMemoryCohortRepository implements CohortRepository {
 
     @Override
     public synchronized Cohort save(Cohort cohort) {
-        boolean duplicated = cohortsById.values().stream()
-                .anyMatch(saved -> saved.getCourseId() == cohort.getCourseId()
-                        && saved.getGeneration() == cohort.getGeneration());
-        if (duplicated) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "이 과정에 이미 같은 기수 번호가 있습니다.");
-        }
+        checkDuplicateGeneration(cohort);
         Cohort saved = cohort.withId(++sequence);
         cohortsById.put(saved.getId(), saved);
         return saved;
     }
 
     @Override
+    public synchronized Cohort update(Cohort cohort) {
+        if (!cohortsById.containsKey(cohort.getId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "기수를 찾을 수 없습니다.");
+        }
+        checkDuplicateGeneration(cohort);
+        cohortsById.put(cohort.getId(), cohort);
+        return cohort;
+    }
+
+    /** 같은 과정에 같은 기수 번호가 있으면 409 (자기 자신은 빼고 본다) */
+    private void checkDuplicateGeneration(Cohort cohort) {
+        boolean duplicated = cohortsById.values().stream()
+                .anyMatch(saved -> !saved.getId().equals(cohort.getId())
+                        && saved.getCourseId() == cohort.getCourseId()
+                        && saved.getGeneration() == cohort.getGeneration());
+        if (duplicated) {
+            throw new BusinessException(ErrorCode.DUPLICATE_COHORT_GENERATION);
+        }
+    }
+
+    @Override
     public synchronized Optional<Cohort> findById(long id) {
         return Optional.ofNullable(cohortsById.get(id));
+    }
+
+    @Override
+    public synchronized List<Cohort> search(Long courseId, CohortStatus status) {
+        return cohortsById.values().stream()
+                .filter(cohort -> courseId == null || cohort.getCourseId() == courseId)
+                .filter(cohort -> status == null || cohort.getStatus() == status)
+                .sorted(Comparator.comparingLong(Cohort::getCourseId).thenComparingInt(Cohort::getGeneration))
+                .toList();
     }
 
     @Override

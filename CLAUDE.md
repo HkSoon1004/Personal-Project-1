@@ -127,7 +127,9 @@ docker compose up -d
 - [ ] M2. 과정과 기수
   - [x] 과정·기수 조회 API `GET /api/courses`, `/api/courses/{id}` (2026-12-02, 메모리 저장소 + 시작 데이터 `SampleData`. 상세 내용은 항목별 JSON으로 결정, `docs/erd.md`)
   - [x] 프론트 메인·목록·상세를 API와 연결 (2026-12-02, TanStack Query 추가, 경로 `/courses/{과정 id}`, 분야 탭은 `?category=BACKEND`, 정적 데이터 `src/data/courses.ts` 삭제)
-  - [ ] 관리자 과정·기수 등록·수정·상태 변경 API + 화면 (A-02, A-03)
+  - [x] 관리자 계정을 환경 변수(`ADMIN_LOGIN_ID`, `ADMIN_PASSWORD`)로 생성 (2026-12-02, 로컬은 `.env`, 배포는 Render Environment)
+  - [x] 관리자 과정·기수 목록·등록·수정·상태 변경 API (2026-12-02, 명세는 `docs/api.md`, 기수 상태는 한 단계씩 앞으로만)
+  - [ ] 관리자 화면 A-02·A-03을 API와 연결 + `/admin` 경로를 관리자만 들어오게 보호
 - [ ] M3. 지원과 심사
 - [ ] M4. 결제와 환불 (1차 완료)
 - [ ] M5~. 2차 기능

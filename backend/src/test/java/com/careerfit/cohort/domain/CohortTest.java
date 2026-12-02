@@ -78,6 +78,78 @@ class CohortTest {
         assertInvalid(() -> cohort.withSampleState(CohortStatus.CLOSED, 31));
     }
 
+    @Test
+    void 상태는_한_단계씩_앞으로만_바뀐다() {
+        Cohort cohort = register(30, 10, 0L);
+
+        cohort = cohort.changeStatus(CohortStatus.RECRUITING);
+        cohort = cohort.changeStatus(CohortStatus.CLOSED);
+        cohort = cohort.changeStatus(CohortStatus.IN_PROGRESS);
+        cohort = cohort.changeStatus(CohortStatus.FINISHED);
+
+        assertThat(cohort.getStatus()).isEqualTo(CohortStatus.FINISHED);
+        assertThat(cohort.nextStatus()).isNull();
+    }
+
+    @Test
+    void 단계를_건너뛰거나_되돌리거나_같은_상태로는_바꿀_수_없다() {
+        Cohort scheduled = register(30, 10, 0L);
+        Cohort recruiting = scheduled.changeStatus(CohortStatus.RECRUITING);
+
+        assertInvalidStatus(() -> scheduled.changeStatus(CohortStatus.CLOSED));      // 건너뛰기
+        assertInvalidStatus(() -> recruiting.changeStatus(CohortStatus.SCHEDULED));  // 되돌리기
+        assertInvalidStatus(() -> recruiting.changeStatus(CohortStatus.RECRUITING)); // 같은 상태
+    }
+
+    @Test
+    void 폐강은_관리자가_직접_바꿀_수_없다() {
+        assertInvalidStatus(() -> register(30, 10, 0L).changeStatus(CohortStatus.CANCELED));
+    }
+
+    @Test
+    void 종료된_기수는_더_바꿀_수_없다() {
+        Cohort finished = register(30, 10, 0L).withSampleState(CohortStatus.FINISHED, 0);
+
+        assertInvalidStatus(() -> finished.changeStatus(CohortStatus.CANCELED));
+    }
+
+    @Test
+    void 수정해도_상태와_찬_자리는_그대로다() {
+        Cohort cohort = register(30, 10, 4_200_000L).withSampleState(CohortStatus.RECRUITING, 22);
+
+        Cohort changed = cohort.changeDetails(12, RECRUIT_START, RECRUIT_END, START, END, 35, 10, 3_900_000L,
+                FundingType.GOVERNMENT);
+
+        assertThat(changed.getStatus()).isEqualTo(CohortStatus.RECRUITING);
+        assertThat(changed.getReservedCount()).isEqualTo(22);
+        assertThat(changed.remainingSeats()).isEqualTo(13);
+        assertThat(changed.getPrice()).isEqualTo(3_900_000L);
+    }
+
+    @Test
+    void 정원은_찬_자리보다_적게_줄일_수_없다() {
+        Cohort cohort = register(30, 10, 0L).withSampleState(CohortStatus.RECRUITING, 22);
+
+        cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 22, 10, 0L, FundingType.SELF);
+        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_START, RECRUIT_END, START, END, 21, 10, 0L,
+                FundingType.SELF));
+    }
+
+    @Test
+    void 수정할_때도_기간_규칙을_검사한다() {
+        Cohort cohort = register(30, 10, 0L);
+
+        assertInvalid(() -> cohort.changeDetails(1, RECRUIT_END, RECRUIT_START, START, END, 30, 10, 0L,
+                FundingType.SELF));
+    }
+
+    private static void assertInvalidStatus(Runnable action) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(ErrorCode.INVALID_COHORT_STATUS);
+    }
+
     private static Cohort register(int capacity, int minCapacity, long price) {
         return Cohort.register(1L, 1, RECRUIT_START, RECRUIT_END, START, END, capacity, minCapacity, price,
                 FundingType.SELF);

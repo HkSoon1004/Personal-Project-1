@@ -89,6 +89,46 @@ public class Cohort {
     }
 
     /**
+     * 관리자 수정: 기간·정원·가격 등을 바꾼 새 기수를 돌려준다. 과정, 상태, 찬 자리 수는 그대로다.
+     * 이미 찬 자리보다 정원을 줄일 수는 없다 (DB의 reserved_count <= capacity 제약).
+     */
+    public Cohort changeDetails(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
+                                LocalDate startDate, LocalDate endDate, int capacity, int minCapacity,
+                                long price, FundingType fundingType) {
+        validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price);
+        if (capacity < reservedCount) {
+            throw invalid("정원은 이미 찬 자리(" + reservedCount + "명)보다 적을 수 없습니다.");
+        }
+        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
+                capacity, minCapacity, reservedCount, price, fundingType, status);
+    }
+
+    /**
+     * 관리자 상태 변경 (FR-ADM-03). 한 단계씩 앞으로만 갈 수 있다.
+     * SCHEDULED → RECRUITING → CLOSED → IN_PROGRESS → FINISHED
+     * 폐강(CANCELED)은 2차의 폐강 배치가 처리하므로 여기서는 허용하지 않는다.
+     */
+    public Cohort changeStatus(CohortStatus target) {
+        if (nextStatus() != target) {
+            throw new BusinessException(ErrorCode.INVALID_COHORT_STATUS,
+                    status + "에서 " + target + "(으)로 바꿀 수 없습니다.");
+        }
+        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
+                capacity, minCapacity, reservedCount, price, fundingType, target);
+    }
+
+    /** 지금 상태에서 바꿀 수 있는 다음 상태. 더 갈 곳이 없으면 null */
+    public CohortStatus nextStatus() {
+        return switch (status) {
+            case SCHEDULED -> CohortStatus.RECRUITING;
+            case RECRUITING -> CohortStatus.CLOSED;
+            case CLOSED -> CohortStatus.IN_PROGRESS;
+            case IN_PROGRESS -> CohortStatus.FINISHED;
+            case FINISHED, CANCELED -> null;
+        };
+    }
+
+    /**
      * 시작 데이터용: 모집 상태와 이미 찬 자리를 정해 둔 기수를 만든다.
      * 실제 서비스에서는 상태 변경(관리자)과 정원 선점(결제)으로만 바뀐다. DB를 붙이면 지운다.
      */

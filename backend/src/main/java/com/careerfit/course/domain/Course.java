@@ -52,6 +52,18 @@ public class Course {
                 targetAudience, faq, isPublic);
     }
 
+    /**
+     * 관리자 수정: id는 그대로 두고 내용과 공개 여부를 바꾼 새 과정을 돌려준다.
+     * 과정을 숨길 때(비공개)도 이 메서드로 isPublic만 false로 바꿔 저장한다.
+     */
+    public Course changeContent(String title, CourseCategory category, String summary, String lead,
+                                String description, List<Highlight> highlights, List<String> tools,
+                                List<CurriculumItem> curriculum, String targetAudience, List<FaqItem> faq,
+                                boolean isPublic) {
+        return new Course(id, title, category, summary, lead, description, highlights, tools, curriculum,
+                targetAudience, faq, isPublic);
+    }
+
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Course withId(long id) {
         return new Course(id, title, category, summary, lead, description, highlights, tools, curriculum,

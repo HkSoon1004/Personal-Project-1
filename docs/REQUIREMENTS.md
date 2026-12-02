@@ -304,7 +304,9 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | POST | `/api/payments/confirm` | 결제 승인 | USER | FR-PAY-04 |
 | POST | `/api/payments/{paymentId}/refunds` | 환불 요청 | USER | FR-RFD-01 |
 | GET | `/api/me/payments` | 결제·환불 내역 | USER | FR-APP-04 |
+| GET | `/api/admin/courses`, `/api/admin/courses/{id}` | 과정 목록·상세 (비공개 포함) | ADMIN | FR-ADM-01 |
 | POST, PUT | `/api/admin/courses`, `/api/admin/courses/{id}` | 과정 등록·수정 | ADMIN | FR-ADM-01 |
+| GET | `/api/admin/cohorts?courseId=&status=` | 기수 목록 | ADMIN | FR-ADM-02 |
 | POST, PUT | `/api/admin/cohorts`, `/api/admin/cohorts/{id}` | 기수 등록·수정 | ADMIN | FR-ADM-02 |
 | PATCH | `/api/admin/cohorts/{id}/status` | 기수 상태 변경 | ADMIN | FR-ADM-03 |
 | GET | `/api/admin/cohorts/{id}/applications?status=` | 지원자 목록 | ADMIN | FR-REV-01 |
@@ -324,6 +326,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | `INTERNAL_ERROR` | 500 | 서버 내부 오류 (상세 내용은 로그에만 남긴다) |
 | `DUPLICATE_LOGIN_ID` | 409 | 이미 사용 중인 아이디 |
 | `DUPLICATE_EMAIL` | 409 | 이미 가입된 이메일 |
+| `DUPLICATE_COHORT_GENERATION` | 409 | 같은 과정에 같은 기수 번호가 이미 있음 |
+| `INVALID_COHORT_STATUS` | 400 | 허용되지 않은 기수 상태 변경 (한 단계씩 앞으로만) |
 | `COHORT_NOT_RECRUITING` | 400 | 모집 중이 아닌 기수 |
 | `DUPLICATE_APPLICATION` | 409 | 같은 기수에 이미 지원 |
 | `INVALID_APPLICATION_STATUS` | 400 | 허용되지 않은 상태 전이 |

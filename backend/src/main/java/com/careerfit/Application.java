@@ -1,10 +1,14 @@
 package com.careerfit;
 
+import com.careerfit.cohort.controller.AdminCohortController;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
+import com.careerfit.cohort.service.AdminCohortService;
+import com.careerfit.course.controller.AdminCourseController;
 import com.careerfit.course.controller.CourseController;
 import com.careerfit.course.repository.CourseRepository;
 import com.careerfit.course.repository.InMemoryCourseRepository;
+import com.careerfit.course.service.AdminCourseService;
 import com.careerfit.course.service.CourseService;
 import com.careerfit.global.auth.BcryptPasswordHasher;
 import com.careerfit.global.auth.InMemoryLoginSessionRepository;
@@ -68,6 +72,8 @@ public final class Application {
         MemberService memberService = new MemberService(memberRepository, passwordHasher, clock);
         AuthService authService = new AuthService(memberRepository, sessionRepository, passwordHasher, clock);
         CourseService courseService = new CourseService(courseRepository, cohortRepository);
+        AdminCourseService adminCourseService = new AdminCourseService(courseRepository, cohortRepository);
+        AdminCohortService adminCohortService = new AdminCohortService(cohortRepository, courseRepository);
         createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
@@ -77,6 +83,8 @@ public final class Application {
         new AuthController(memberService, authService, new SessionCookies(config.cookieSecure())).registerRoutes(router);
         new MemberController(memberService).registerRoutes(router);
         new CourseController(courseService).registerRoutes(router);
+        new AdminCourseController(adminCourseService).registerRoutes(router);
+        new AdminCohortController(adminCohortService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

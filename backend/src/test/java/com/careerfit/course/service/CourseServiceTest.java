@@ -107,7 +107,7 @@ class CourseServiceTest {
         assertThatThrownBy(() -> saveCohort(courseId, 12))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).errorCode())
-                .isEqualTo(ErrorCode.INVALID_INPUT);
+                .isEqualTo(ErrorCode.DUPLICATE_COHORT_GENERATION);
     }
 
     private void assertNotFound(long courseId) {

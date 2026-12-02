@@ -2,6 +2,8 @@ package com.careerfit.course.repository;
 
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
+import com.careerfit.global.error.BusinessException;
+import com.careerfit.global.error.ErrorCode;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,6 +23,20 @@ public class InMemoryCourseRepository implements CourseRepository {
         Course saved = course.withId(++sequence);
         coursesById.put(saved.getId(), saved);
         return saved;
+    }
+
+    @Override
+    public synchronized Course update(Course course) {
+        if (!coursesById.containsKey(course.getId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다.");
+        }
+        coursesById.put(course.getId(), course);
+        return course;
+    }
+
+    @Override
+    public synchronized List<Course> findAll() {
+        return List.copyOf(coursesById.values());
     }
 
     @Override

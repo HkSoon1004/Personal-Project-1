@@ -2,8 +2,6 @@ package com.careerfit.course.controller;
 
 import com.careerfit.course.domain.CourseCategory;
 import com.careerfit.course.service.CourseService;
-import com.careerfit.global.error.BusinessException;
-import com.careerfit.global.error.ErrorCode;
 import com.careerfit.global.http.Access;
 import com.careerfit.global.http.Request;
 import com.careerfit.global.http.Response;
@@ -31,15 +29,6 @@ public class CourseController {
     }
 
     private Response getCourse(Request request) {
-        return Response.ok(courseService.getPublicCourse(parseId(request.pathVariable("courseId"))));
-    }
-
-    /** /api/courses/abc 처럼 숫자가 아닌 id는 그런 과정이 없는 것으로 본다. */
-    private static long parseId(String value) {
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다.");
-        }
+        return Response.ok(courseService.getPublicCourse(request.pathId("courseId")));
     }
 }

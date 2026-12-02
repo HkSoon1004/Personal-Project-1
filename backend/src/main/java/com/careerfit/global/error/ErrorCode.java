@@ -13,6 +13,8 @@ public enum ErrorCode {
     NOT_FOUND(404, "요청한 대상을 찾을 수 없습니다."),
     DUPLICATE_LOGIN_ID(409, "이미 사용 중인 아이디입니다."),
     DUPLICATE_EMAIL(409, "이미 가입된 이메일입니다."),
+    DUPLICATE_COHORT_GENERATION(409, "이 과정에 이미 같은 기수 번호가 있습니다."),
+    INVALID_COHORT_STATUS(400, "바꿀 수 없는 기수 상태입니다."),
     INTERNAL_ERROR(500, "서버 내부 오류가 발생했습니다.");
 
     private final int status;
