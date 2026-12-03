@@ -15,8 +15,22 @@ public interface CohortRepository {
      */
     Cohort save(Cohort cohort);
 
-    /** 이미 저장된 기수를 바꾼 값으로 덮어쓴다. 기수 번호 중복은 save와 같이 막는다. */
+    /**
+     * 이미 저장된 기수를 바꾼 값으로 덮어쓴다. 기수 번호 중복은 save와 같이 막는다.
+     * 찬 자리 수(reservedCount)는 바꾸지 않는다. 자리는 reserveSeat / releaseSeat로만 바뀐다.
+     */
     Cohort update(Cohort cohort);
+
+    /**
+     * 자리 하나를 원자적으로 선점한다 (CLAUDE.md 도메인 규칙 3).
+     * 여러 요청이 동시에 와도 정원을 넘지 않는다.
+     *
+     * @return 선점했으면 true, 남은 자리가 없으면 false (DB의 "영향받은 행 수가 0"에 해당)
+     */
+    boolean reserveSeat(long cohortId);
+
+    /** 자리 하나를 반환한다. 호출하는 쪽은 결제 상태가 실제로 바뀌었을 때만 부른다 (db-design.md 8.2). */
+    void releaseSeat(long cohortId);
 
     Optional<Cohort> findById(long id);
 

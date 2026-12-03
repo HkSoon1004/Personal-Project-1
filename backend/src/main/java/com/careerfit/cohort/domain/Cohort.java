@@ -139,6 +139,43 @@ public class Cohort {
                 capacity, minCapacity, reservedCount, price, status);
     }
 
+    /**
+     * 자리 하나 선점 (결제 준비, FR-PAY-02). 남은 자리가 없으면 409 COHORT_FULL.
+     * DB를 붙이면 "UPDATE cohort SET reserved_count = reserved_count + 1 WHERE id = ? AND reserved_count < capacity"
+     * 한 문장이 이 검사와 증가를 함께 한다. 메모리 저장소는 이 메서드를 synchronized 안에서 부른다.
+     */
+    public Cohort reserveSeat() {
+        if (remainingSeats() <= 0) {
+            throw new BusinessException(ErrorCode.COHORT_FULL);
+        }
+        return withReservedCount(reservedCount + 1);
+    }
+
+    /** 자리 하나 반환 (결제 실패·선점 만료·환불). 찬 자리가 없는데 반환하면 계산이 틀린 것이므로 오류다. */
+    public Cohort releaseSeat() {
+        if (reservedCount <= 0) {
+            throw new IllegalStateException("반환할 자리가 없습니다. (기수 id " + id + ")");
+        }
+        return withReservedCount(reservedCount - 1);
+    }
+
+    /**
+     * 관리자 수정본을 저장할 때, 찬 자리 수는 저장소에 있는 최신 값(stored)을 따른다.
+     * 관리자가 화면을 여는 사이에 결제로 자리가 바뀌었을 수 있기 때문이다.
+     * (DB의 수정 UPDATE 문이 reserved_count 컬럼을 건드리지 않는 것과 같다)
+     */
+    public Cohort keepingSeatsOf(Cohort stored) {
+        if (capacity < stored.reservedCount) {
+            throw invalid("정원은 이미 찬 자리(" + stored.reservedCount + "명)보다 적을 수 없습니다.");
+        }
+        return withReservedCount(stored.reservedCount);
+    }
+
+    private Cohort withReservedCount(int reservedCount) {
+        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
+                capacity, minCapacity, reservedCount, price, status);
+    }
+
     /** 남은 자리 = 정원 - (선점 중 + 결제 완료) */
     public int remainingSeats() {
         return capacity - reservedCount;

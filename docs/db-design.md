@@ -117,6 +117,7 @@ UPDATE cohort SET reserved_count = reserved_count - 1, updated_at = ? WHERE id =
 
 - 결제 준비: 지원서가 `ACCEPTED`이고 기한 안인지, 아직 만료되지 않은 `READY` 결제가 있는지.
   있으면 새로 선점하지 않는다. (결제 창을 두 번 열어 자리를 두 개 잡는 것을 막는다)
+  대신 기존 `READY` 결제를 `FAILED`로 닫고, 잡아 둔 자리를 새 결제(새 `order_id`)로 넘긴다. `reserved_count`는 그대로다. (2026-12-03)
 - 결제 승인: 지원서가 여전히 `ACCEPTED`인지. 그래서 `DONE` 결제는 지원서당 하나만 생긴다.
 
 ## 9. 앞으로 이 문서에 추가할 내용

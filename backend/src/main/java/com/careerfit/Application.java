@@ -8,6 +8,15 @@ import com.careerfit.application.service.AdminApplicationService;
 import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.application.service.ApplicationService;
 import com.careerfit.global.mail.LoggingMailer;
+import com.careerfit.global.mail.Mailer;
+import com.careerfit.payment.controller.PaymentController;
+import com.careerfit.payment.gateway.PaymentGateway;
+import com.careerfit.payment.gateway.TossPaymentGateway;
+import com.careerfit.payment.gateway.UnavailablePaymentGateway;
+import com.careerfit.payment.repository.InMemoryPaymentRepository;
+import com.careerfit.payment.repository.PaymentRepository;
+import com.careerfit.payment.service.PaymentNotifier;
+import com.careerfit.payment.service.PaymentService;
 import com.careerfit.cohort.controller.AdminCohortController;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
@@ -65,8 +74,14 @@ public final class Application {
         log.info("서버 시작: http://localhost:{}", server.port());
     }
 
-    /** 테스트도 같은 연결 코드로 서버를 띄운다 (임의 포트, 고정된 시계, 빠른 해시). */
+    /** 테스트도 같은 연결 코드로 서버를 띄운다 (임의 포트, 고정된 시계, 빠른 해시). PG는 설정(키)에 따라 정한다. */
     public static ApiServer start(AppConfig config, Clock clock, PasswordHasher passwordHasher) throws IOException {
+        return start(config, clock, passwordHasher, paymentGatewayFrom(config));
+    }
+
+    /** 결제 테스트는 가짜 PG를 넣어 서버를 띄운다. */
+    public static ApiServer start(AppConfig config, Clock clock, PasswordHasher passwordHasher,
+                                  PaymentGateway paymentGateway) throws IOException {
         ObjectMapper objectMapper = ObjectMappers.create();
 
         // 저장소: DB를 붙이면 JDBC 구현으로 바꾼다.
@@ -75,6 +90,7 @@ public final class Application {
         CourseRepository courseRepository = new InMemoryCourseRepository();
         CohortRepository cohortRepository = new InMemoryCohortRepository();
         ApplicationRepository applicationRepository = new InMemoryApplicationRepository();
+        PaymentRepository paymentRepository = new InMemoryPaymentRepository();
         SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
@@ -85,10 +101,14 @@ public final class Application {
         AdminCohortService adminCohortService = new AdminCohortService(cohortRepository, courseRepository);
         ApplicationService applicationService =
                 new ApplicationService(applicationRepository, cohortRepository, courseRepository, clock);
-        // 메일: M4에서 실제 메일 서비스 구현으로 바꾼다. 지금은 보낼 내용을 로그에 남긴다.
-        ApplicationNotifier applicationNotifier = new ApplicationNotifier(new LoggingMailer());
+        // 메일: M4 7단계에서 실제 메일 서비스 구현으로 바꾼다. 지금은 보낼 내용을 로그에 남긴다.
+        Mailer mailer = new LoggingMailer();
+        ApplicationNotifier applicationNotifier = new ApplicationNotifier(mailer);
         AdminApplicationService adminApplicationService = new AdminApplicationService(applicationRepository,
                 cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
+        PaymentService paymentService = new PaymentService(paymentRepository, applicationRepository,
+                cohortRepository, courseRepository, memberRepository, paymentGateway,
+                new PaymentNotifier(mailer), clock);
         createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
@@ -102,11 +122,22 @@ public final class Application {
         new AdminCohortController(adminCohortService).registerRoutes(router);
         new ApplicationController(applicationService).registerRoutes(router);
         new AdminApplicationController(adminApplicationService).registerRoutes(router);
+        new PaymentController(paymentService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);
         server.start();
         return server;
+    }
+
+    /** TOSS_SECRET_KEY가 있으면 토스페이먼츠, 없으면 항상 실패하는 PG를 쓴다. 키는 로그에 남기지 않는다. */
+    private static PaymentGateway paymentGatewayFrom(AppConfig config) {
+        if (config.tossSecretKey() == null) {
+            log.warn("TOSS_SECRET_KEY가 없어 결제 승인을 할 수 없음");
+            return new UnavailablePaymentGateway();
+        }
+        return new TossPaymentGateway(config.tossSecretKey(), TossPaymentGateway.DEFAULT_BASE_URI,
+                ObjectMappers.create());
     }
 
     /** 환경 변수(ADMIN_LOGIN_ID, ADMIN_PASSWORD)가 있으면 관리자 계정을 만든다. 비밀번호는 로그에 남기지 않는다. */

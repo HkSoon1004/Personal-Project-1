@@ -18,6 +18,12 @@ public enum ErrorCode {
     COHORT_NOT_RECRUITING(400, "모집 중인 기수가 아닙니다."),
     DUPLICATE_APPLICATION(409, "이미 지원한 기수입니다."),
     INVALID_APPLICATION_STATUS(400, "지금 상태에서는 할 수 없는 요청입니다."),
+    PAYMENT_DEADLINE_PASSED(400, "결제 기한이 지났습니다."),
+    COHORT_FULL(409, "남은 자리가 없습니다."),
+    PAYMENT_AMOUNT_MISMATCH(400, "결제 금액이 올바르지 않습니다."),
+    PAYMENT_ALREADY_PROCESSED(409, "이미 처리된 결제입니다."),
+    PAYMENT_RESERVATION_EXPIRED(400, "결제 시간(10분)이 지나 자리가 풀렸습니다. 다시 결제해 주세요."),
+    PAYMENT_FAILED(400, "결제를 완료하지 못했습니다."),
     INTERNAL_ERROR(500, "서버 내부 오류가 발생했습니다.");
 
     private final int status;

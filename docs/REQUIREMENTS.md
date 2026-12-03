@@ -339,6 +339,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | `COHORT_FULL` | 409 | 남은 자리 없음 |
 | `PAYMENT_AMOUNT_MISMATCH` | 400 | 결제 금액 불일치 |
 | `PAYMENT_ALREADY_PROCESSED` | 409 | 이미 처리된 결제 |
+| `PAYMENT_RESERVATION_EXPIRED` | 400 | 선점 10분이 지나 자리가 풀린 결제 (2026-12-03 추가) |
+| `PAYMENT_FAILED` | 400 | PG가 거절했거나 승인 후 저장에 실패해 결제를 취소함 (2026-12-03 추가) |
 | `REFUND_NOT_ALLOWED` | 400 | 환불 불가 시점 |
 
 ---

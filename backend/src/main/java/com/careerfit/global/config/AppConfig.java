@@ -7,19 +7,32 @@ package com.careerfit.global.config;
  *
  * @param port         서버 포트. Render 같은 배포 환경은 PORT 환경 변수로 포트를 알려준다.
  * @param cookieSecure 세션 쿠키에 Secure 속성을 붙일지 (HTTPS인 운영 환경에서 true)
- * @param admin        서버 시작 시 만들 관리자 계정. 환경 변수가 없으면 null이고 관리자를 만들지 않는다.
+ * @param admin          서버 시작 시 만들 관리자 계정. 환경 변수가 없으면 null이고 관리자를 만들지 않는다.
+ * @param tossSecretKey  토스페이먼츠 시크릿 키 (TOSS_SECRET_KEY). 없으면 null이고 결제 승인이 항상 실패한다.
  */
-public record AppConfig(int port, boolean cookieSecure, AdminAccount admin) {
+public record AppConfig(int port, boolean cookieSecure, AdminAccount admin, String tossSecretKey) {
 
     /** 관리자 계정 없이 실행하는 설정 (테스트용) */
     public AppConfig(int port, boolean cookieSecure) {
-        this(port, cookieSecure, null);
+        this(port, cookieSecure, null, null);
+    }
+
+    /** PG 키 없이 실행하는 설정 (테스트용. 테스트는 가짜 PG를 쓴다) */
+    public AppConfig(int port, boolean cookieSecure, AdminAccount admin) {
+        this(port, cookieSecure, admin, null);
+    }
+
+    /** toString에 시크릿 키가 찍혀 로그로 새지 않게 가린다. */
+    @Override
+    public String toString() {
+        return "AppConfig[port=" + port + ", cookieSecure=" + cookieSecure + ", admin=" + (admin != null)
+                + ", tossSecretKey=" + (tossSecretKey != null ? "(설정됨)" : "(없음)") + "]";
     }
 
     public static AppConfig fromEnv() {
         int port = Integer.parseInt(env("PORT", "8080"));
         boolean cookieSecure = Boolean.parseBoolean(env("COOKIE_SECURE", "false"));
-        return new AppConfig(port, cookieSecure, adminFromEnv());
+        return new AppConfig(port, cookieSecure, adminFromEnv(), env("TOSS_SECRET_KEY", null));
     }
 
     private static AdminAccount adminFromEnv() {

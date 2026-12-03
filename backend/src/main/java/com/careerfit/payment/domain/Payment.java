@@ -1,0 +1,148 @@
+package com.careerfit.payment.domain;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+/**
+ * 결제 (payment 테이블). 지원서 하나에 결제 시도가 여러 번 있을 수 있고, 시도마다 새 결제와 새 주문 번호를 만든다.
+ *
+ * 지원서처럼 상태는 의도가 드러나는 메서드(approve, fail, expire)로만 바뀌고, 바뀐 새 결제를 돌려준다.
+ * 허용되지 않은 전이는 서버 코드의 실수이므로 IllegalStateException을 던진다.
+ * (사용자에게 보여 줄 오류는 PaymentService가 상태를 먼저 확인해서 BusinessException으로 던진다)
+ */
+public class Payment {
+
+    /** 정원 선점 유지 시간 (FR-PAY-08, 2026-12-03 확정) */
+    public static final Duration RESERVATION_PERIOD = Duration.ofMinutes(10);
+
+    private final Long id;
+    private final long applicationId;
+    /** 서버가 만든 주문 번호. PG에 넘기고, 승인 요청에서 결제를 찾는 열쇠가 된다 */
+    private final String orderId;
+    /** PG가 결제창에서 돌려주는 결제 키. 승인 전에는 null */
+    private final String paymentKey;
+    /** 결제 준비 때 서버가 정한 금액 (원). 승인 요청 금액과 비교한다 */
+    private final long amount;
+    /** 결제 수단 (예: "카드", "간편결제"). 승인 후에 채워진다 */
+    private final String method;
+    private final PaymentStatus status;
+    /** 자리 선점 만료 시각 (준비 시각 + 10분) */
+    private final LocalDateTime reservedUntil;
+    private final LocalDateTime approvedAt;
+    private final String failReason;
+    /** 결제 준비 시각 */
+    private final LocalDateTime createdAt;
+    private final LocalDateTime updatedAt;
+
+    private Payment(Long id, long applicationId, String orderId, String paymentKey, long amount, String method,
+                    PaymentStatus status, LocalDateTime reservedUntil, LocalDateTime approvedAt, String failReason,
+                    LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this.id = id;
+        this.applicationId = applicationId;
+        this.orderId = orderId;
+        this.paymentKey = paymentKey;
+        this.amount = amount;
+        this.method = method;
+        this.status = status;
+        this.reservedUntil = reservedUntil;
+        this.approvedAt = approvedAt;
+        this.failReason = failReason;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    /** 결제 준비 (FR-PAY-02). 자리는 이미 선점한 뒤에 만든다. 선점은 지금부터 10분 동안 유지된다. */
+    public static Payment ready(long applicationId, String orderId, long amount, LocalDateTime now) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("결제 금액은 0원보다 커야 합니다.");
+        }
+        return new Payment(null, applicationId, orderId, null, amount, null, PaymentStatus.READY,
+                now.plus(RESERVATION_PERIOD), null, null, now, now);
+    }
+
+    /** 승인 완료 (FR-PAY-05) */
+    public Payment approve(String paymentKey, String method, LocalDateTime approvedAt, LocalDateTime now) {
+        checkCanChangeTo(PaymentStatus.DONE);
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.DONE,
+                reservedUntil, approvedAt, null, createdAt, now);
+    }
+
+    /** 실패. 자리를 갖고 있던 결제(READY)이므로 호출한 쪽이 자리를 반환한다. */
+    public Payment fail(String reason, LocalDateTime now) {
+        checkCanChangeTo(PaymentStatus.FAILED);
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.FAILED,
+                reservedUntil, approvedAt, reason, createdAt, now);
+    }
+
+    /** 선점 만료 (FR-PAY-08). 호출한 쪽이 자리를 반환한다. */
+    public Payment expire(LocalDateTime now) {
+        checkCanChangeTo(PaymentStatus.EXPIRED);
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.EXPIRED,
+                reservedUntil, approvedAt, failReason, createdAt, now);
+    }
+
+    /** 선점 시간이 끝났는지. 만료 시각 정각부터 끝난 것으로 본다. */
+    public boolean isReservationExpired(LocalDateTime now) {
+        return !now.isBefore(reservedUntil);
+    }
+
+    private void checkCanChangeTo(PaymentStatus target) {
+        if (!status.canChangeTo(target)) {
+            throw new IllegalStateException("결제 상태를 " + status + "에서 " + target + "(으)로 바꿀 수 없습니다.");
+        }
+    }
+
+    /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
+    public Payment withId(long id) {
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, status, reservedUntil,
+                approvedAt, failReason, createdAt, updatedAt);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public long getApplicationId() {
+        return applicationId;
+    }
+
+    public String getOrderId() {
+        return orderId;
+    }
+
+    public String getPaymentKey() {
+        return paymentKey;
+    }
+
+    public long getAmount() {
+        return amount;
+    }
+
+    public String getMethod() {
+        return method;
+    }
+
+    public PaymentStatus getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getReservedUntil() {
+        return reservedUntil;
+    }
+
+    public LocalDateTime getApprovedAt() {
+        return approvedAt;
+    }
+
+    public String getFailReason() {
+        return failReason;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+}

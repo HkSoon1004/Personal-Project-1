@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  *
  * 상태는 의도가 드러나는 메서드(cancel, accept, reject)로만 바뀐다. 각 메서드는 바뀐 새 지원서를 돌려주고,
  * 허용되지 않은 전이(ApplicationStatus 참고)면 INVALID_APPLICATION_STATUS를 던진다.
- * 결제(confirm)·만료(expire)·환불(refund)은 M4에서 같은 방식으로 추가한다.
+ * 결제(confirm)는 M4 2단계에서 추가했고, 만료(expire)·환불(refund)도 같은 방식으로 추가한다.
  */
 public class CohortApplication {
 
@@ -71,6 +71,18 @@ public class CohortApplication {
         checkCanChangeTo(ApplicationStatus.REJECTED);
         return new CohortApplication(id, memberId, cohortId, ApplicationStatus.REJECTED, answers,
                 paymentDueAt, now, createdAt, now);
+    }
+
+    /** 수강 확정 (FR-PAY-05). 결제 승인이 끝났을 때 부른다. */
+    public CohortApplication confirm(LocalDateTime now) {
+        checkCanChangeTo(ApplicationStatus.CONFIRMED);
+        return new CohortApplication(id, memberId, cohortId, ApplicationStatus.CONFIRMED, answers,
+                paymentDueAt, reviewedAt, createdAt, now);
+    }
+
+    /** 결제 기한이 지났는지. 기한 시각 정각부터 지난 것으로 본다. 합격 전(기한 없음)이면 false */
+    public boolean isPaymentDeadlinePassed(LocalDateTime now) {
+        return paymentDueAt != null && !now.isBefore(paymentDueAt);
     }
 
     private void checkCanChangeTo(ApplicationStatus target) {

@@ -284,6 +284,90 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 - 다른 회원의 지원서는 `403 FORBIDDEN`
 - 취소한 기수에는 다시 지원할 수 없다 (`409 DUPLICATE_APPLICATION`, ERD 1.4)
 
+## 결제 (FR-PAY)
+
+- 로그인한 회원만 쓸 수 있다. 비로그인은 `401 UNAUTHORIZED`, 다른 회원의 지원서·결제는 `403 FORBIDDEN`
+- PG는 토스페이먼츠(테스트 모드)다. 흐름은 다음과 같다.
+  1. 화면이 **결제 준비**를 호출한다. 서버가 주문 번호(`orderId`)와 금액을 정해 저장하고 자리를 10분 동안 선점한다.
+  2. 화면이 받은 `orderId`, `orderName`, `amount`로 토스 결제창을 띄운다.
+  3. 결제창이 성공 주소(`/payments/success?paymentKey=...&orderId=...&amount=...`)로 돌려보낸다.
+  4. 화면이 그 세 값으로 **결제 승인**을 호출한다. 서버가 금액을 확인하고 토스 승인 API를 호출한다.
+- 결제 상태: `READY`(선점 중) / `DONE`(승인) / `FAILED`(실패) / `EXPIRED`(10분 경과) / `CANCELED`·`PARTIAL_CANCELED`(환불)
+- 자리 계산은 `db-design.md` 8장을 따른다. 준비 +1, 승인 그대로, 실패·만료 -1
+
+### POST `/api/applications/{applicationId}/payments` 결제 준비 (FR-PAY-01~03)
+
+본문 없음 (`Content-Type: application/json` 헤더는 보낸다).
+
+`201 Created`
+
+```json
+{
+  "paymentId": 1,
+  "applicationId": 1,
+  "orderId": "CF-3f1c2a4e-8b7d-4c39-9a51-2e6f0d7b1c88",
+  "orderName": "백엔드 자바 스프링 부트캠프 12기",
+  "amount": 4200000,
+  "reservedUntil": "2026-12-03T10:10:00"
+}
+```
+
+- 금액은 기수 가격이다. 화면이 보낸 값을 쓰지 않는다.
+- 이미 선점 중인 결제가 있으면(결제창을 닫고 다시 누른 경우) 자리를 새로 잡지 않는다. 이전 결제는 `FAILED`("새 결제 시도로 대체됨")로 닫고 새 주문 번호를 준다.
+- 선점 시간이 지난 결제가 남아 있으면 여기서 `EXPIRED`로 바꾸고 자리를 반환한 뒤 다시 선점한다.
+
+에러
+
+| 상황 | 응답 |
+| --- | --- |
+| 합격(`ACCEPTED`) 상태가 아님 | `400 INVALID_APPLICATION_STATUS` |
+| 결제 기한(`paymentDueAt`)이 지남 | `400 PAYMENT_DEADLINE_PASSED` |
+| 남은 자리 없음 (지원서는 `ACCEPTED`로 남는다) | `409 COHORT_FULL` |
+| 없는 지원서 | `404 NOT_FOUND` |
+
+### POST `/api/payments/confirm` 결제 승인 (FR-PAY-04~07)
+
+```json
+{ "paymentKey": "tgen_20261203100005abcd", "orderId": "CF-3f1c...", "amount": 4200000 }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| paymentKey | 결제창이 돌려준 결제 키. 필수, 200자 이하 |
+| orderId | 결제 준비에서 받은 주문 번호. 필수 |
+| amount | 결제창이 돌려준 금액. 필수, 1 이상. 저장된 금액과 다르면 승인하지 않는다 |
+
+`200 OK`
+
+```json
+{
+  "paymentId": 1,
+  "applicationId": 1,
+  "orderId": "CF-3f1c...",
+  "orderName": "백엔드 자바 스프링 부트캠프 12기",
+  "amount": 4200000,
+  "status": "DONE",
+  "method": "카드",
+  "approvedAt": "2026-12-03T10:00:05",
+  "applicationStatus": "CONFIRMED"
+}
+```
+
+- 같은 요청이 다시 오면(새로고침 등) 토스를 다시 부르지 않고 같은 응답을 준다 (멱등).
+- 토스 승인 후 서버 저장에 실패하면 토스 결제를 취소하고 `400 PAYMENT_FAILED`를 준다 (보상 처리).
+- 토스에서 응답을 받지 못하면(연결 실패·시간 초과) 혹시 승인됐을 경우를 대비해 취소를 요청하고 `400 PAYMENT_FAILED`를 준다.
+
+에러
+
+| 상황 | 응답 |
+| --- | --- |
+| 입력값 오류 | `400 INVALID_INPUT` |
+| 없는 주문 번호 | `404 NOT_FOUND` |
+| 금액이 저장된 금액과 다름 (결제는 `READY`로 남는다) | `400 PAYMENT_AMOUNT_MISMATCH` |
+| 이미 승인·실패·만료된 결제 (같은 `paymentKey`로 다시 온 승인 요청은 제외) | `409 PAYMENT_ALREADY_PROCESSED` |
+| 선점 10분이 지남 (자리를 반환한다) | `400 PAYMENT_RESERVATION_EXPIRED` |
+| 토스가 거절 (자리를 반환한다. `message`는 토스의 안내 문장) | `400 PAYMENT_FAILED` |
+
 ## 관리자 과정·기수 (FR-ADM-01~03)
 
 - 모두 관리자(`ADMIN`)만 호출할 수 있다. 비로그인은 `401 UNAUTHORIZED`, 일반 회원은 `403 FORBIDDEN`
