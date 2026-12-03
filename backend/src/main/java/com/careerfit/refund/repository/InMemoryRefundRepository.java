@@ -1,6 +1,7 @@
 package com.careerfit.refund.repository;
 
 import com.careerfit.refund.domain.Refund;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,11 @@ public class InMemoryRefundRepository implements RefundRepository {
         }
         refundsById.put(refund.getId(), refund);
         return refund;
+    }
+
+    @Override
+    public synchronized long countRequestedSince(LocalDateTime time) {
+        return refundsById.values().stream().filter(refund -> !refund.getCreatedAt().isBefore(time)).count();
     }
 
     @Override

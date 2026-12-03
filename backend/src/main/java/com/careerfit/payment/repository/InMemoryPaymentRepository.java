@@ -3,6 +3,7 @@ package com.careerfit.payment.repository;
 import com.careerfit.payment.domain.Payment;
 import com.careerfit.payment.domain.PaymentStatus;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -68,6 +69,14 @@ public class InMemoryPaymentRepository implements PaymentRepository {
         return paymentsById.values().stream()
                 .filter(payment -> payment.getOrderId().equals(orderId))
                 .findFirst();
+    }
+
+    @Override
+    public synchronized List<Payment> findByStatusIn(Collection<PaymentStatus> statuses) {
+        return paymentsById.values().stream()
+                .filter(payment -> statuses.contains(payment.getStatus()))
+                .sorted(NEWEST_FIRST)
+                .toList();
     }
 
     @Override

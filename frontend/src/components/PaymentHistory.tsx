@@ -1,17 +1,12 @@
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../api/client";
-import type { MyPayment, PaymentStatus } from "../api/payments";
+import type { MyPayment } from "../api/payments";
 import { useMyPayments, useRefund } from "../hooks/usePayments";
 import { formatDateTime, formatPrice } from "../utils/course";
+import { PAYMENT_DISPLAY_LABEL, paymentDisplayStatus } from "../utils/payment";
 import { ErrorState, LoadingState } from "./QueryState";
 
 // U-07 마이페이지의 결제·환불 내역 (FR-APP-04, FR-RFD-01). 결제 완료 건에는 환불 요청 버튼이 있다.
-
-const PAYMENT_STATUS_LABEL: Partial<Record<PaymentStatus, string>> = {
-  DONE: "결제 완료",
-  PARTIAL_CANCELED: "부분 환불",
-  CANCELED: "환불 완료",
-};
 
 export default function PaymentHistory() {
   const { data: payments, isPending, isError, error, refetch } = useMyPayments();
@@ -45,7 +40,7 @@ function PaymentCard({ payment }: { payment: MyPayment }) {
       <div className="flex flex-wrap items-center justify-between gap-xs">
         <h3 className={`font-card text-card-title ${refunded ? "text-ink-muted" : "text-ink"}`}>{orderName}</h3>
         <span className="font-caption text-caption bg-surface-2 text-ink px-xs py-xxs rounded-xs">
-          {PAYMENT_STATUS_LABEL[status] ?? status}
+          {PAYMENT_DISPLAY_LABEL[paymentDisplayStatus(status, refund)]}
         </span>
       </div>
 

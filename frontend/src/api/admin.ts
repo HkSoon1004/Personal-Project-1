@@ -1,6 +1,7 @@
 import { apiFetch } from "./client";
 import type { ApplicationAnswers, ApplicationStatus } from "./applications";
 import type { CohortStatus, CourseCategory, CourseDetail } from "./courses";
+import type { PaymentStatus, RefundRecord } from "./payments";
 
 // 관리자 과정·기수 API (docs/api.md "관리자 과정·기수"). 관리자가 아니면 백엔드가 401/403으로 막는다.
 
@@ -121,4 +122,62 @@ export function reviewApplication(applicationId: number, result: ReviewResult) {
     method: "PATCH",
     body: { result },
   });
+}
+
+// ---- 결제·환불 현황, 대시보드 (docs/api.md "관리자 결제·환불 현황", "관리자 대시보드") ----
+
+/** 관리자 화면의 결제 한 건 */
+export type AdminPayment = {
+  paymentId: number;
+  applicationId: number;
+  cohortId: number;
+  orderId: string;
+  /** 예: "백엔드 자바 스프링 부트캠프 12기" */
+  orderName: string;
+  member: { id: number; loginId: string; name: string };
+  amount: number;
+  method: string | null;
+  /** DONE(결제 완료) / PARTIAL_CANCELED(부분 환불) / CANCELED(전액 환불) */
+  status: PaymentStatus;
+  approvedAt: string | null;
+  /** 마지막 환불 기록. status가 DONE인데 refund.status가 FAILED면 환불 실패 */
+  refund: RefundRecord | null;
+};
+
+export type AdminPayments = {
+  summary: { paymentCount: number; paidAmount: number; refundedAmount: number; netAmount: number };
+  /** 최근에 결제한 순 */
+  payments: AdminPayment[];
+};
+
+export type Dashboard = {
+  recruitingCohortCount: number;
+  pendingReviewCount: number;
+  pendingPaymentCount: number;
+  /** 이번 주(월요일부터) 환불 요청 수 */
+  weeklyRefundCount: number;
+  /** 모집 마감이 빠른 순 */
+  recruitingCohorts: {
+    cohortId: number;
+    courseTitle: string;
+    generation: number;
+    recruitEndAt: string;
+    /** 회원이 취소한 지원은 빼고 센다 */
+    applicationCount: number;
+    pendingReviewCount: number;
+    pendingPaymentCount: number;
+    confirmedCount: number;
+    capacity: number;
+  }[];
+  /** 최근 결제 5건 */
+  recentPayments: AdminPayment[];
+};
+
+export function fetchAdminPayments(cohortId?: number) {
+  const query = cohortId ? `?cohortId=${cohortId}` : "";
+  return apiFetch<AdminPayments>(`/api/admin/payments${query}`);
+}
+
+export function fetchDashboard() {
+  return apiFetch<Dashboard>("/api/admin/dashboard");
 }

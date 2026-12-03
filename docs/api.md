@@ -594,3 +594,65 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 - 심사중(`SUBMITTED`)이 아니면 `400 INVALID_APPLICATION_STATUS` (이미 심사했거나 회원이 취소한 지원서)
 - 없는 지원서는 `404 NOT_FOUND`
 - 처리 후 회원에게 안내 메일을 보낸다 (FR-NTF-01). **M3에서는 실제로 보내지 않고 서버 로그에 내용을 남긴다** (`LoggingMailer`, 받는 사람 이메일은 일부 가림). 메일이 실패해도 심사 결과는 저장된다
+
+## 관리자 결제·환불 현황 (FR-ADM-05)
+
+### GET `/api/admin/payments?cohortId=` 결제·환불 현황 (A-05)
+
+`cohortId`를 빼면 모든 기수. 승인된 적 있는 결제(`DONE`, `PARTIAL_CANCELED`, `CANCELED`)만 최근 결제 순으로 준다.
+
+`200 OK`
+
+```json
+{
+  "summary": { "paymentCount": 1, "paidAmount": 4200000, "refundedAmount": 4200000, "netAmount": 0 },
+  "payments": [
+    {
+      "paymentId": 1,
+      "applicationId": 1,
+      "cohortId": 1,
+      "orderId": "CF-3f1c...",
+      "orderName": "백엔드 자바 스프링 부트캠프 12기",
+      "member": { "id": 2, "loginId": "user01", "name": "김서연" },
+      "amount": 4200000,
+      "method": "카드",
+      "status": "CANCELED",
+      "approvedAt": "2026-12-03T10:00:05",
+      "refund": { "amount": 4200000, "reason": "회원 요청", "status": "DONE", "requestedAt": "2026-12-03T11:00:00", "refundedAt": "2026-12-03T11:00:00" }
+    }
+  ]
+}
+```
+
+- `summary`: 목록 전체의 합계. `refundedAmount`는 환불 완료(`refund.status` = `DONE`)만 더한다
+- `refund`: 마지막 환불 기록. 결제가 `DONE`인데 `refund.status`가 `FAILED`면 화면에 "환불 실패"로 보인다
+- 화면의 상태 필터(결제 완료·부분 환불·환불 완료·환불 실패)는 받은 목록을 화면에서 거른다
+- 없는 기수는 `404 NOT_FOUND`, 관리자가 아니면 `403 FORBIDDEN`
+
+## 관리자 대시보드 (FR-ADM-04)
+
+### GET `/api/admin/dashboard` 대시보드 요약 (A-01)
+
+`200 OK`
+
+```json
+{
+  "recruitingCohortCount": 2,
+  "pendingReviewCount": 3,
+  "pendingPaymentCount": 1,
+  "weeklyRefundCount": 0,
+  "recruitingCohorts": [
+    {
+      "cohortId": 1, "courseTitle": "백엔드 자바 스프링 부트캠프", "generation": 12,
+      "recruitEndAt": "2026-12-15T23:59:00",
+      "applicationCount": 4, "pendingReviewCount": 3, "pendingPaymentCount": 1, "confirmedCount": 0, "capacity": 30
+    }
+  ],
+  "recentPayments": []
+}
+```
+
+- `pendingReviewCount`(심사중), `pendingPaymentCount`(합격·결제 대기): 모든 기수 합
+- `weeklyRefundCount`: 이번 주 월요일 0시(서울 기준)부터 요청된 환불 수 (실패 포함)
+- `recruitingCohorts`: 모집 중 기수, 모집 마감이 빠른 순. `applicationCount`는 회원이 취소한 지원을 뺀 수
+- `recentPayments`: 최근 결제 5건, 형식은 결제·환불 현황의 `payments`와 같다

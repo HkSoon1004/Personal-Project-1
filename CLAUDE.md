@@ -142,7 +142,7 @@ docker compose up -d
   - [x] 프론트 U-08 결제 → U-09 결과 (2026-12-03, `@tosspayments/tosspayments-sdk` 결제위젯, 성공 화면에서 승인 API 호출. 배포 사이트에서 결제·수강 확정 확인, 과정 상세는 내 지원 상태에 맞는 버튼 표시)
   - [x] 스케줄러: 선점 10분 만료, 결제 기한 만료, 기한 24시간 전 메일 (2026-12-03, 1분마다. `PaymentService.expireReservations`, `PaymentDeadlineService`. 상태 변경은 `updateIfStatus`(WHERE status = ?와 같은 역할)로 한쪽만 성공)
   - [x] 환불 (`RefundPolicy` + 경계값 테스트), 마이페이지 결제·환불 내역 (2026-12-03, `refund` 패키지, `GET /api/me/payments`, `POST /api/payments/{id}/refunds`. 결제·환불은 `KeyedLocks`로 지원서 단위 잠금 공유. 자동 재시도는 2차)
-  - [ ] 관리자 A-05 결제·환불 현황, A-01 대시보드
+  - [x] 관리자 A-05 결제·환불 현황, A-01 대시보드 (2026-12-03, `GET /api/admin/payments?cohortId=`, `GET /api/admin/dashboard`. 결제 현황 서비스는 `refund` 패키지, 대시보드는 `dashboard` 패키지. 상태 필터는 화면에서, 시안의 기간 입력은 뺌)
   - [ ] 실제 메일 발송 (`LoggingMailer` 교체)
   - [ ] 배포 사이트에서 지원부터 환불까지 확인
 - [ ] M5~. 2차 기능

@@ -87,6 +87,11 @@ public class InMemoryApplicationRepository implements ApplicationRepository {
     }
 
     @Override
+    public synchronized long countByStatus(ApplicationStatus status) {
+        return applicationsById.values().stream().filter(app -> app.getStatus() == status).count();
+    }
+
+    @Override
     public synchronized List<CohortApplication> findByCohortId(long cohortId) {
         return applicationsById.values().stream()
                 .filter(app -> app.getCohortId() == cohortId)

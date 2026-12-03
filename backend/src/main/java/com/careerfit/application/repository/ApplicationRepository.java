@@ -38,4 +38,7 @@ public interface ApplicationRepository {
 
     /** 기수의 지원서 목록 (관리자 심사). 최근에 지원한 순. */
     List<CohortApplication> findByCohortId(long cohortId);
+
+    /** 상태별 지원서 수 (관리자 대시보드). DB를 붙이면 "SELECT COUNT(*) ... WHERE status = ?"가 된다. */
+    long countByStatus(ApplicationStatus status);
 }

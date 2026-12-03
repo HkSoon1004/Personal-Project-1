@@ -9,9 +9,13 @@ import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.application.service.ApplicationService;
 import com.careerfit.application.service.PaymentDeadlineService;
 import com.careerfit.global.mail.LoggingMailer;
+import com.careerfit.dashboard.controller.DashboardController;
+import com.careerfit.dashboard.service.DashboardService;
 import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.global.mail.Mailer;
+import com.careerfit.refund.controller.AdminPaymentController;
 import com.careerfit.refund.controller.RefundController;
+import com.careerfit.refund.service.AdminPaymentService;
 import com.careerfit.refund.domain.RefundPolicy;
 import com.careerfit.refund.repository.InMemoryRefundRepository;
 import com.careerfit.refund.repository.RefundRepository;
@@ -123,6 +127,10 @@ public final class Application {
         RefundService refundService = new RefundService(paymentRepository, refundRepository, applicationRepository,
                 cohortRepository, courseRepository, memberRepository, paymentGateway, paymentNotifier,
                 new RefundPolicy(), applicationLocks, clock);
+        AdminPaymentService adminPaymentService = new AdminPaymentService(paymentRepository, refundRepository,
+                applicationRepository, cohortRepository, courseRepository, memberRepository);
+        DashboardService dashboardService = new DashboardService(cohortRepository, courseRepository,
+                applicationRepository, refundRepository, adminPaymentService, clock);
         PaymentDeadlineService paymentDeadlineService = new PaymentDeadlineService(applicationRepository,
                 paymentRepository, cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         createAdmin(config, memberService);
@@ -140,6 +148,8 @@ public final class Application {
         new AdminApplicationController(adminApplicationService).registerRoutes(router);
         new PaymentController(paymentService).registerRoutes(router);
         new RefundController(refundService).registerRoutes(router);
+        new AdminPaymentController(adminPaymentService).registerRoutes(router);
+        new DashboardController(dashboardService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

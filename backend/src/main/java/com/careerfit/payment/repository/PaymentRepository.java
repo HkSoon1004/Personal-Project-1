@@ -3,6 +3,7 @@ package com.careerfit.payment.repository;
 import com.careerfit.payment.domain.Payment;
 import com.careerfit.payment.domain.PaymentStatus;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,4 +32,7 @@ public interface PaymentRepository {
 
     /** 지원서의 결제 시도 목록. 최근 순. */
     List<Payment> findByApplicationId(long applicationId);
+
+    /** 상태가 statuses 중 하나인 결제 (관리자 결제 현황). 최근 순. */
+    List<Payment> findByStatusIn(Collection<PaymentStatus> statuses);
 }

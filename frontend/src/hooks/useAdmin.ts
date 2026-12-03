@@ -6,6 +6,8 @@ import {
   fetchAdminCohorts,
   fetchAdminCourse,
   fetchAdminCourses,
+  fetchAdminPayments,
+  fetchDashboard,
   fetchCohortApplications,
   reviewApplication,
   updateCohort,
@@ -93,4 +95,18 @@ export function useReviewApplication(cohortId: number) {
       reviewApplication(applicationId, result),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "applications", cohortId] }),
   });
+}
+
+/** 결제·환불 현황 (A-05). cohortId를 빼면 모든 기수 */
+export function useAdminPayments(cohortId?: number) {
+  return useQuery({
+    queryKey: ["admin", "payments", cohortId ?? "ALL"],
+    queryFn: () => fetchAdminPayments(cohortId),
+    staleTime: 0,
+  });
+}
+
+/** 대시보드 (A-01) */
+export function useDashboard() {
+  return useQuery({ queryKey: ["admin", "dashboard"], queryFn: fetchDashboard, staleTime: 0 });
 }

@@ -36,6 +36,7 @@ class PaymentApiTest {
     private final HttpClient client = HttpClient.newHttpClient();
     private final FakePaymentGateway gateway = new FakePaymentGateway();
     private String userCookie;
+    private String adminCookie;
     private long cohortId;
     private long applicationId;
 
@@ -43,7 +44,7 @@ class PaymentApiTest {
     void startServer() throws Exception {
         server = Application.start(new AppConfig(0, false, new AdminAccount("admin", "admin1234")),
                 new MutableClock(NOW, ZoneId.of("Asia/Seoul")), new BcryptPasswordHasher(4), gateway);
-        String adminCookie = login("admin", "admin1234");
+        adminCookie = login("admin", "admin1234");
 
         JsonNode cohorts = JSON.readTree(send("GET", "/api/courses/1", null, null).body()).get("cohorts");
         for (JsonNode cohort : cohorts) {
@@ -125,6 +126,51 @@ class PaymentApiTest {
 
         assertError(send("POST", "/api/payments/" + paymentId + "/refunds", Map.of(), userCookie),
                 409, "PAYMENT_ALREADY_PROCESSED");
+    }
+
+    @Test
+    void 관리자는_결제_환불_현황과_대시보드를_본다() throws Exception {
+        JsonNode before = JSON.readTree(send("GET", "/api/admin/dashboard", null, adminCookie).body());
+        assertThat(before.get("pendingPaymentCount").asLong()).isEqualTo(1); // 합격하고 아직 결제 안 함
+        int recruiting = JSON.readTree(send("GET", "/api/admin/cohorts?status=RECRUITING", null, adminCookie)
+                .body()).size();
+        assertThat(before.get("recruitingCohortCount").asInt()).isEqualTo(recruiting);
+
+        JsonNode ready = JSON.readTree(send("POST", "/api/applications/" + applicationId + "/payments", null,
+                userCookie).body());
+        long amount = ready.get("amount").asLong();
+        send("POST", "/api/payments/confirm", Map.of("paymentKey", "pay-key",
+                "orderId", ready.get("orderId").asText(), "amount", amount), userCookie);
+        long paymentId = JSON.readTree(send("GET", "/api/me/payments", null, userCookie).body())
+                .at("/0/paymentId").asLong();
+        send("POST", "/api/payments/" + paymentId + "/refunds", Map.of(), userCookie);
+
+        // 결제·환불 현황: 기수로 거르면 그 기수의 결제만
+        HttpResponse<String> listed = send("GET", "/api/admin/payments?cohortId=" + cohortId, null, adminCookie);
+        assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+        JsonNode payments = JSON.readTree(listed.body());
+        assertThat(payments.at("/summary/paymentCount").asInt()).isEqualTo(1);
+        assertThat(payments.at("/summary/paidAmount").asLong()).isEqualTo(amount);
+        assertThat(payments.at("/summary/refundedAmount").asLong()).isEqualTo(amount);
+        assertThat(payments.at("/summary/netAmount").asLong()).isZero();
+        assertThat(payments.at("/payments/0/member/loginId").asText()).isEqualTo("user01");
+        assertThat(payments.at("/payments/0/status").asText()).isEqualTo("CANCELED");
+        assertThat(payments.at("/payments/0/refund/reason").asText()).isEqualTo("회원 요청");
+
+        JsonNode after = JSON.readTree(send("GET", "/api/admin/dashboard", null, adminCookie).body());
+        assertThat(after.get("pendingPaymentCount").asLong()).isZero();
+        assertThat(after.get("weeklyRefundCount").asLong()).isEqualTo(1);
+        assertThat(after.at("/recentPayments/0/paymentId").asLong()).isEqualTo(paymentId);
+        for (JsonNode cohort : after.get("recruitingCohorts")) {
+            if (cohort.get("cohortId").asLong() == cohortId) {
+                assertThat(cohort.get("applicationCount").asLong()).isEqualTo(1);
+                assertThat(cohort.get("confirmedCount").asLong()).isZero(); // 환불했으므로
+            }
+        }
+
+        assertError(send("GET", "/api/admin/payments?cohortId=9999", null, adminCookie), 404, "NOT_FOUND");
+        assertError(send("GET", "/api/admin/payments", null, userCookie), 403, "FORBIDDEN");
+        assertError(send("GET", "/api/admin/dashboard", null, userCookie), 403, "FORBIDDEN");
     }
 
     @Test
