@@ -45,6 +45,7 @@
 | `COOKIE_SECURE` | `true` | 세션 쿠키를 HTTPS에서만 보낸다 |
 | `ADMIN_LOGIN_ID` | 관리자 아이디 (영문 소문자·숫자 4~20자) | 서버 시작 시 이 아이디로 관리자 계정을 만든다 |
 | `ADMIN_PASSWORD` | **추측하기 어려운 긴 비밀번호** | 로컬용 비밀번호를 그대로 쓰지 않는다. 누구나 배포 주소에서 로그인을 시도할 수 있다 |
+| `TOSS_SECRET_KEY` | 토스페이먼츠 **시크릿 키** (`test_gsk_...`) | 결제 승인·취소 API 호출용. 백엔드에만 넣는다 |
 
 DB를 붙이면 DB 주소·비밀번호를 여기에 추가한다. 비밀 값은 코드나 저장소에 넣지 않는다.
 
@@ -78,6 +79,8 @@ IntelliJ에서 `Application.main`을 직접 실행하면 `.env`를 읽지 않으
 | Build output | `dist` |
 | 환경 변수 | `NODE_VERSION` = `22`, `BACKEND_ORIGIN` = Render 백엔드 주소 (예: `https://careerfit-backend.onrender.com`, 끝에 `/` 없이) |
 
+- `VITE_TOSS_CLIENT_KEY` = 토스페이먼츠 **클라이언트 키** (`test_gck_...`). 결제창을 띄울 때 쓴다.
+  빌드할 때 화면 코드에 들어가므로(공개되는 키) 바꾼 뒤에는 다시 배포해야 반영된다. 로컬은 `frontend/.env`에 넣는다 (양식: `frontend/.env.example`).
 - `BACKEND_ORIGIN`은 Pages Function이 읽는다. 바꾼 뒤에는 다시 배포해야 반영된다.
 - `BACKEND_ORIGIN`이 없으면 `/api/**`는 `503`과 안내 문구를 돌려준다.
 
