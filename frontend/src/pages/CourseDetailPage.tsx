@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import type { Application } from "../api/applications";
 import { ApiError } from "../api/client";
 import type { Cohort, CourseDetail as Course } from "../api/courses";
 import FaqList, { type Faq } from "../components/FaqList";
 import { ErrorState, LoadingState } from "../components/QueryState";
+import { useMyApplications } from "../hooks/useApplications";
+import { useAuth } from "../hooks/useAuth";
 import { useCourse } from "../hooks/useCourses";
+import { APPLICATION_STATUS_LABEL } from "../utils/application";
 import {
   CATEGORY_LABEL,
   COHORT_STATUS_LABEL,
@@ -53,6 +57,10 @@ function CourseDetail({ course }: { course: Course }) {
   const defaultCohort = representativeCohort(course.cohorts);
   const [cohortId, setCohortId] = useState(defaultCohort?.id);
   const cohort = course.cohorts.find((c) => c.id === cohortId) ?? defaultCohort;
+  // 로그인한 회원이면 내 지원서를 받아, 고른 기수에 이미 지원했는지 확인한다 (버튼이 달라진다).
+  const { member } = useAuth();
+  const { data: myApplications } = useMyApplications(member !== null);
+  const myApplication = cohort ? myApplications?.find((app) => app.cohort.id === cohort.id) : undefined;
   // 과정에 따로 등록한 FAQ를 먼저, 모든 과정에 공통인 FAQ를 뒤에 보여 준다.
   const faqs: Faq[] = [...course.faq.map((f) => ({ q: f.question, a: f.answer })), ...COMMON_FAQS];
 
@@ -159,7 +167,7 @@ function CourseDetail({ course }: { course: Course }) {
         {/* 7. 우측 고정 기수 선택 박스 */}
         <aside className="lg:col-span-4 lg:sticky lg:top-32 bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-lg">
           {cohort ? (
-            <CohortPanel cohorts={course.cohorts} cohort={cohort} onSelect={setCohortId} />
+            <CohortPanel cohorts={course.cohorts} cohort={cohort} myApplication={myApplication} onSelect={setCohortId} />
           ) : (
             <>
               <span className="font-eyebrow text-eyebrow text-ink-muted">기수 선택</span>
@@ -172,8 +180,19 @@ function CourseDetail({ course }: { course: Course }) {
   );
 }
 
-/** 오른쪽 기수 선택 박스. 지원 버튼은 모집중(RECRUITING)인 기수에서만 활성화된다 (FR-CRS-04). */
-function CohortPanel({ cohorts, cohort, onSelect }: { cohorts: Cohort[]; cohort: Cohort; onSelect: (id: number) => void }) {
+/**
+ * 오른쪽 기수 선택 박스. 지원 버튼은 모집중(RECRUITING)인 기수에서만 활성화된다 (FR-CRS-04).
+ * 이미 지원한 기수면 지원 버튼 대신 내 지원 상태와 다음에 할 일(결제하기, 마이페이지)을 보여 준다.
+ */
+type CohortPanelProps = {
+  cohorts: Cohort[];
+  cohort: Cohort;
+  /** 고른 기수에 낸 내 지원서. 지원하지 않았거나 비로그인이면 undefined */
+  myApplication: Application | undefined;
+  onSelect: (id: number) => void;
+};
+
+function CohortPanel({ cohorts, cohort, myApplication, onSelect }: CohortPanelProps) {
   const recruiting = cohort.status === "RECRUITING";
   const dday = recruiting ? ddayLabel(cohort) : null;
 
@@ -237,7 +256,9 @@ function CohortPanel({ cohorts, cohort, onSelect }: { cohorts: Cohort[]; cohort:
         <span className="font-headline text-headline text-ink tabular-nums">{formatPrice(cohort.price)}</span>
       </div>
 
-      {recruiting ? (
+      {myApplication ? (
+        <MyApplicationAction application={myApplication} />
+      ) : recruiting ? (
         <Link
           to={`/cohorts/${cohort.id}/apply`}
           className="w-full inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-10 rounded-md hover:opacity-90"
@@ -258,5 +279,45 @@ function CohortPanel({ cohorts, cohort, onSelect }: { cohorts: Cohort[]; cohort:
         <span className="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
       </Link>
     </>
+  );
+}
+
+const PRIMARY_BUTTON =
+  "w-full inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-10 rounded-md hover:opacity-90";
+const SECONDARY_BUTTON =
+  "w-full inline-flex items-center justify-center bg-surface-1 text-ink border border-hairline font-button text-button px-md py-sm min-h-10 rounded-md hover:bg-surface-2";
+
+/**
+ * 이미 지원한 기수의 버튼. 같은 기수에는 한 번만 지원할 수 있으므로(취소·불합격 포함) 지원 버튼을 보여 주지 않는다.
+ * - 합격(결제 대기): 결제하기
+ * - 그 밖의 상태: 마이페이지에서 확인
+ */
+function MyApplicationAction({ application }: { application: Application }) {
+  const { id, status } = application;
+  const message =
+    status === "CONFIRMED"
+      ? "수강이 확정된 기수예요."
+      : status === "ACCEPTED"
+        ? "합격했어요. 결제 기한 안에 결제하면 수강이 확정돼요."
+        : status === "SUBMITTED"
+          ? "지원서를 심사하고 있어요."
+          : "이미 지원했던 기수라 다시 지원할 수 없어요.";
+
+  return (
+    <div className="flex flex-col gap-sm">
+      <div className="flex flex-col gap-xxs bg-canvas border border-hairline-soft rounded-md p-sm">
+        <span className="font-caption text-caption text-ink-muted">내 지원 상태 · {APPLICATION_STATUS_LABEL[status]}</span>
+        <p className="font-body text-body-sm text-ink">{message}</p>
+      </div>
+      {status === "ACCEPTED" ? (
+        <Link to={`/applications/${id}/pay`} className={PRIMARY_BUTTON}>
+          <span>결제하기</span>
+        </Link>
+      ) : (
+        <Link to="/my" className={SECONDARY_BUTTON}>
+          <span>마이페이지에서 보기</span>
+        </Link>
+      )}
+    </div>
   );
 }

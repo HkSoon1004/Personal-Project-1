@@ -22,8 +22,9 @@ export function useCohort(cohortId: number) {
   });
 }
 
-export function useMyApplications() {
-  return useQuery({ queryKey: ["me", "applications"], queryFn: fetchMyApplications, staleTime: 0 });
+/** 내 지원 현황. enabled가 false면(비로그인) 요청하지 않는다. */
+export function useMyApplications(enabled = true) {
+  return useQuery({ queryKey: ["me", "applications"], queryFn: fetchMyApplications, staleTime: 0, enabled });
 }
 
 export function useApplication(applicationId: number) {
