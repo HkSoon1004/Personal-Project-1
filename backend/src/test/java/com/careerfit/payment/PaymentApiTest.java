@@ -95,6 +95,39 @@ class PaymentApiTest {
     }
 
     @Test
+    void 결제한_뒤_내역을_보고_환불하면_환불_완료가_된다() throws Exception {
+        JsonNode ready = JSON.readTree(send("POST", "/api/applications/" + applicationId + "/payments", null,
+                userCookie).body());
+        long amount = ready.get("amount").asLong();
+        send("POST", "/api/payments/confirm", Map.of("paymentKey", "pay-key",
+                "orderId", ready.get("orderId").asText(), "amount", amount), userCookie);
+        int remainingAfterPayment = remainingSeats();
+
+        // 내역: 12기는 2027-01-04 개강이라 지금(2026-12-03)은 개강 전 → 전액 환불 가능
+        JsonNode history = JSON.readTree(send("GET", "/api/me/payments", null, userCookie).body());
+        assertThat(history).hasSize(1);
+        long paymentId = history.at("/0/paymentId").asLong();
+        assertThat(history.at("/0/status").asText()).isEqualTo("DONE");
+        assertThat(history.at("/0/refundableAmount").asLong()).isEqualTo(amount);
+        assertThat(history.at("/0/refundRule").asText()).isEqualTo("개강 전 · 결제액 전액 환불");
+
+        HttpResponse<String> refunded = send("POST", "/api/payments/" + paymentId + "/refunds",
+                Map.of("reason", "개인 사정"), userCookie);
+        assertThat(refunded.statusCode()).as(refunded.body()).isEqualTo(200);
+        JsonNode result = JSON.readTree(refunded.body());
+        assertThat(result.get("status").asText()).isEqualTo("CANCELED");
+        assertThat(result.at("/refund/amount").asLong()).isEqualTo(amount);
+        assertThat(result.at("/refund/reason").asText()).isEqualTo("개인 사정");
+
+        JsonNode mine = JSON.readTree(send("GET", "/api/me/applications", null, userCookie).body()).get(0);
+        assertThat(mine.get("status").asText()).isEqualTo("REFUNDED");
+        assertThat(remainingSeats()).isEqualTo(remainingAfterPayment + 1);
+
+        assertError(send("POST", "/api/payments/" + paymentId + "/refunds", Map.of(), userCookie),
+                409, "PAYMENT_ALREADY_PROCESSED");
+    }
+
+    @Test
     void 금액을_바꿔_승인을_요청하면_400_PAYMENT_AMOUNT_MISMATCH() throws Exception {
         JsonNode ready = JSON.readTree(send("POST", "/api/applications/" + applicationId + "/payments", null,
                 userCookie).body());

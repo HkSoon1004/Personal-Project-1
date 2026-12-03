@@ -9,7 +9,13 @@ import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.application.service.ApplicationService;
 import com.careerfit.application.service.PaymentDeadlineService;
 import com.careerfit.global.mail.LoggingMailer;
+import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.global.mail.Mailer;
+import com.careerfit.refund.controller.RefundController;
+import com.careerfit.refund.domain.RefundPolicy;
+import com.careerfit.refund.repository.InMemoryRefundRepository;
+import com.careerfit.refund.repository.RefundRepository;
+import com.careerfit.refund.service.RefundService;
 import com.careerfit.payment.controller.PaymentController;
 import com.careerfit.payment.gateway.PaymentGateway;
 import com.careerfit.payment.gateway.TossPaymentGateway;
@@ -92,6 +98,7 @@ public final class Application {
         CohortRepository cohortRepository = new InMemoryCohortRepository();
         ApplicationRepository applicationRepository = new InMemoryApplicationRepository();
         PaymentRepository paymentRepository = new InMemoryPaymentRepository();
+        RefundRepository refundRepository = new InMemoryRefundRepository();
         SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
@@ -107,9 +114,15 @@ public final class Application {
         ApplicationNotifier applicationNotifier = new ApplicationNotifier(mailer);
         AdminApplicationService adminApplicationService = new AdminApplicationService(applicationRepository,
                 cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
+        // 같은 지원서의 결제·환불이 동시에 실행되지 않게 결제와 환불이 같은 잠금을 쓴다.
+        KeyedLocks applicationLocks = new KeyedLocks();
+        PaymentNotifier paymentNotifier = new PaymentNotifier(mailer);
         PaymentService paymentService = new PaymentService(paymentRepository, applicationRepository,
                 cohortRepository, courseRepository, memberRepository, paymentGateway,
-                new PaymentNotifier(mailer), clock);
+                paymentNotifier, applicationLocks, clock);
+        RefundService refundService = new RefundService(paymentRepository, refundRepository, applicationRepository,
+                cohortRepository, courseRepository, memberRepository, paymentGateway, paymentNotifier,
+                new RefundPolicy(), applicationLocks, clock);
         PaymentDeadlineService paymentDeadlineService = new PaymentDeadlineService(applicationRepository,
                 paymentRepository, cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         createAdmin(config, memberService);
@@ -126,6 +139,7 @@ public final class Application {
         new ApplicationController(applicationService).registerRoutes(router);
         new AdminApplicationController(adminApplicationService).registerRoutes(router);
         new PaymentController(paymentService).registerRoutes(router);
+        new RefundController(refundService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

@@ -29,6 +29,7 @@ public class Payment {
     /** 자리 선점 만료 시각 (준비 시각 + 10분) */
     private final LocalDateTime reservedUntil;
     private final LocalDateTime approvedAt;
+    /** 실패·취소 사유 */
     private final String failReason;
     /** 결제 준비 시각 */
     private final LocalDateTime createdAt;
@@ -81,6 +82,13 @@ public class Payment {
     public Payment cancel(String reason, LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.CANCELED);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.CANCELED,
+                reservedUntil, approvedAt, reason, createdAt, now);
+    }
+
+    /** 승인된 결제의 부분 취소 (환불 정책에 따라 결제액의 일부만 돌려줄 때). 호출한 쪽이 자리를 반환한다. */
+    public Payment partialCancel(String reason, LocalDateTime now) {
+        checkCanChangeTo(PaymentStatus.PARTIAL_CANCELED);
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.PARTIAL_CANCELED,
                 reservedUntil, approvedAt, reason, createdAt, now);
     }
 

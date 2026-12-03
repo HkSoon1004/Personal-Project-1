@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { confirmPayment, preparePayment } from "../api/payments";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { confirmPayment, fetchMyPayments, preparePayment, requestRefund } from "../api/payments";
 
 // 결제 요청. 결제가 끝나면 지원서 상태(수강 확정)와 남은 자리가 바뀌므로 관련 데이터를 새로 받게 한다.
 
@@ -18,6 +18,26 @@ export function useConfirmPayment() {
     mutationFn: confirmPayment,
     onSettled: () =>
       Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["me", "applications"] }),
+        queryClient.invalidateQueries({ queryKey: ["me", "payments"] }),
+        queryClient.invalidateQueries({ queryKey: ["courses"] }),
+      ]),
+  });
+}
+
+/** 내 결제·환불 내역 (마이페이지) */
+export function useMyPayments() {
+  return useQuery({ queryKey: ["me", "payments"], queryFn: fetchMyPayments, staleTime: 0 });
+}
+
+/** 환불 요청. 끝나면 결제 내역·지원 현황(환불 완료)·남은 자리가 바뀐다. */
+export function useRefund() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ paymentId, reason }: { paymentId: number; reason: string }) => requestRefund(paymentId, reason),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["me", "payments"] }),
         queryClient.invalidateQueries({ queryKey: ["me", "applications"] }),
         queryClient.invalidateQueries({ queryKey: ["courses"] }),
       ]),

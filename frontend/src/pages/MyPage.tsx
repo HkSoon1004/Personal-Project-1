@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Application } from "../api/applications";
 import { errorMessage } from "../api/client";
+import PaymentHistory from "../components/PaymentHistory";
 import ProfileForm from "../components/ProfileForm";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useCancelApplication, useMyApplications } from "../hooks/useApplications";
@@ -10,7 +11,7 @@ import { APPLICATION_STATUS_LABEL, formatRemaining, isFinished, seoulTimeToMilli
 import { formatDate } from "../utils/course";
 
 // U-07 마이페이지. 원본 시안: docs/design/stitch/u_07_my/code.html
-// 지원 현황(FR-APP-04)과 내 정보(FR-MEM-04)는 API와 연결했다. 결제·환불 내역은 M4에서 연결한다.
+// 지원 현황(FR-APP-04), 결제·환불 내역(FR-RFD-01), 내 정보(FR-MEM-04)를 API와 연결했다.
 
 export default function MyPage() {
   // RequireLogin 안에서만 열리므로 member는 항상 있다.
@@ -33,12 +34,10 @@ export default function MyPage() {
           <ApplicationList />
         </section>
 
-        {/* 3. 결제·환불 내역: 결제 기능(M4)을 만들 때 /api/me/payments와 연결한다. */}
+        {/* 3. 결제·환불 내역: 결제 완료 건에서 환불을 요청한다. */}
         <section id="payments" className="flex flex-col gap-lg scroll-mt-xxl">
           <h2 className="font-headline text-headline text-ink">결제·환불 내역</h2>
-          <div className="bg-surface-1 border border-hairline rounded-xl p-xl">
-            <p className="font-body text-body-sm text-ink-muted">결제 내역이 없어요.</p>
-          </div>
+          <PaymentHistory />
         </section>
 
         {/* 4. 내 정보 (FR-MEM-04): 시안에는 메뉴만 있어서 회원가입 폼 모양을 따라 만들었다. */}
@@ -121,7 +120,11 @@ function ApplicationCard({ application }: { application: Application }) {
           <span>결제하기</span>
         </Link>
       )}
-      {/* 수강 확정(CONFIRMED)의 "환불 요청" 버튼은 환불 기능(M4)을 만들 때 추가한다. */}
+      {status === "CONFIRMED" && (
+        <a href="#payments" className="inline-flex items-center justify-center bg-surface-1 text-ink border border-hairline font-button text-button px-md py-sm min-h-10 rounded-md hover:bg-surface-2">
+          <span>결제·환불 내역</span>
+        </a>
+      )}
     </article>
   );
 }

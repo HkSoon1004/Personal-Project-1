@@ -9,6 +9,7 @@ import com.careerfit.course.domain.Course;
 import com.careerfit.course.repository.CourseRepository;
 import com.careerfit.global.error.BusinessException;
 import com.careerfit.global.error.ErrorCode;
+import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.member.repository.MemberRepository;
 import com.careerfit.payment.domain.Payment;
 import com.careerfit.payment.domain.PaymentStatus;
@@ -24,9 +25,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,11 +32,8 @@ import org.slf4j.LoggerFactory;
  * 결제 준비(정원 선점)와 승인 (FR-PAY-01~08, CLAUDE.md 도메인 규칙 3~5).
  *
  * <h2>지원서 단위 잠금</h2>
- * 같은 지원서의 결제 준비·승인은 한 번에 하나씩만 실행한다 (db-design.md 8.3).
+ * 같은 지원서의 결제 준비·승인·환불은 한 번에 하나씩만 실행한다 (KeyedLocks, db-design.md 8.3).
  * 결제창을 두 개 열거나 승인 요청이 두 번 와도 자리를 두 개 잡거나 두 번 승인하지 않기 위해서다.
- * DB를 붙이면 트랜잭션 안의 "SELECT ... FROM application WHERE id = ? FOR UPDATE"가 이 역할을 맡는다.
- * (synchronized 대신 ReentrantLock을 쓰는 이유: 잠근 채로 PG를 호출하는데, Java 21의 가상 스레드는
- * synchronized 안에서 기다리면 실제 스레드까지 붙잡아 두기 때문이다)
  *
  * <h2>자리(reserved_count) 계산</h2>
  * 결제 준비 +1, 승인 그대로, 실패·만료 -1 (db-design.md 8.1).
@@ -59,13 +54,13 @@ public class PaymentService {
     private final PaymentNotifier notifier;
     private final Clock clock;
 
-    /** 지원서 id → 잠금. 메모리 저장소용이다. */
-    private final ConcurrentHashMap<Long, ReentrantLock> applicationLocks = new ConcurrentHashMap<>();
+    /** 지원서 id별 잠금. 환불(RefundService)과 같은 객체를 함께 쓴다. */
+    private final KeyedLocks applicationLocks;
 
     public PaymentService(PaymentRepository paymentRepository, ApplicationRepository applicationRepository,
                           CohortRepository cohortRepository, CourseRepository courseRepository,
                           MemberRepository memberRepository, PaymentGateway paymentGateway,
-                          PaymentNotifier notifier, Clock clock) {
+                          PaymentNotifier notifier, KeyedLocks applicationLocks, Clock clock) {
         this.paymentRepository = paymentRepository;
         this.applicationRepository = applicationRepository;
         this.cohortRepository = cohortRepository;
@@ -73,6 +68,7 @@ public class PaymentService {
         this.memberRepository = memberRepository;
         this.paymentGateway = paymentGateway;
         this.notifier = notifier;
+        this.applicationLocks = applicationLocks;
         this.clock = clock;
     }
 
@@ -86,7 +82,7 @@ public class PaymentService {
      * 이미 선점 중인 결제가 있으면(결제창을 닫고 다시 누른 경우) 자리를 새로 잡지 않고 그 자리를 새 결제로 넘긴다.
      */
     public PaymentReadyResponse prepare(long memberId, long applicationId) {
-        return withApplicationLock(applicationId, () -> {
+        return applicationLocks.withLock(applicationId, () -> {
             CohortApplication application = findOwnApplication(memberId, applicationId);
             if (application.getStatus() != ApplicationStatus.ACCEPTED) {
                 throw new BusinessException(ErrorCode.INVALID_APPLICATION_STATUS,
@@ -138,7 +134,7 @@ public class PaymentService {
         Payment found = paymentRepository.findByOrderId(request.orderId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "결제 정보를 찾을 수 없습니다."));
 
-        return withApplicationLock(found.getApplicationId(), () -> {
+        return applicationLocks.withLock(found.getApplicationId(), () -> {
             // 잠금을 기다리는 동안 다른 요청이 처리했을 수 있으므로 잠근 뒤에 다시 읽는다.
             Payment payment = paymentRepository.findById(found.getId()).orElseThrow();
             CohortApplication application = findOwnApplication(memberId, payment.getApplicationId());
@@ -306,16 +302,6 @@ public class PaymentService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "본인의 지원서만 결제할 수 있습니다.");
         }
         return application;
-    }
-
-    private <T> T withApplicationLock(long applicationId, Supplier<T> work) {
-        ReentrantLock lock = applicationLocks.computeIfAbsent(applicationId, id -> new ReentrantLock());
-        lock.lock();
-        try {
-            return work.get();
-        } finally {
-            lock.unlock();
-        }
     }
 
     /** 결제창에 보일 상품 이름 (예: "백엔드 자바 스프링 부트캠프 12기") */

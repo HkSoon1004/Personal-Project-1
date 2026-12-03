@@ -14,6 +14,7 @@ import com.careerfit.course.domain.CourseCategory;
 import com.careerfit.course.repository.InMemoryCourseRepository;
 import com.careerfit.global.error.BusinessException;
 import com.careerfit.global.error.ErrorCode;
+import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.global.mail.LoggingMailer;
 import com.careerfit.member.repository.InMemoryMemberRepository;
 import com.careerfit.payment.domain.Payment;
@@ -65,7 +66,7 @@ class PaymentServiceTest {
 
     private PaymentService newService() {
         return new PaymentService(payments, applications, cohorts, courses, new InMemoryMemberRepository(), gateway,
-                new PaymentNotifier(new LoggingMailer()), clock);
+                new PaymentNotifier(new LoggingMailer()), new KeyedLocks(), clock);
     }
 
     private long cohort(int capacity) {

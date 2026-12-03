@@ -24,6 +24,8 @@ public enum ErrorCode {
     PAYMENT_ALREADY_PROCESSED(409, "이미 처리된 결제입니다."),
     PAYMENT_RESERVATION_EXPIRED(400, "결제 시간(10분)이 지나 자리가 풀렸습니다. 다시 결제해 주세요."),
     PAYMENT_FAILED(400, "결제를 완료하지 못했습니다."),
+    REFUND_NOT_ALLOWED(400, "환불할 수 있는 기간이 지났습니다."),
+    REFUND_FAILED(400, "환불을 처리하지 못했습니다."),
     INTERNAL_ERROR(500, "서버 내부 오류가 발생했습니다.");
 
     private final int status;

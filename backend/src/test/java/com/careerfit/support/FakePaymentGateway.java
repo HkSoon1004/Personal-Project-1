@@ -25,6 +25,7 @@ public class FakePaymentGateway implements PaymentGateway {
     private final List<CancelCall> cancelCalls = new CopyOnWriteArrayList<>();
     private volatile PaymentGatewayException nextConfirmFailure;
     private volatile Runnable onConfirm;
+    private volatile PaymentGatewayException nextCancelFailure;
 
     @Override
     public PgApproval confirm(String paymentKey, String orderId, long amount) {
@@ -45,11 +46,21 @@ public class FakePaymentGateway implements PaymentGateway {
     @Override
     public void cancel(String paymentKey, String reason, Long cancelAmount) {
         cancelCalls.add(new CancelCall(paymentKey, reason, cancelAmount));
+        PaymentGatewayException failure = nextCancelFailure;
+        if (failure != null) {
+            nextCancelFailure = null;
+            throw failure;
+        }
     }
 
     /** 다음 승인 요청을 처리하는 도중에 할 일 (예: 그사이 스케줄러가 도는 상황 만들기) */
     public void onConfirm(Runnable action) {
         this.onConfirm = action;
+    }
+
+    /** 다음 취소 요청 한 번을 실패시킨다. */
+    public void failNextCancel(PaymentGatewayException failure) {
+        this.nextCancelFailure = failure;
     }
 
     /** 다음 승인 요청 한 번을 실패시킨다. */

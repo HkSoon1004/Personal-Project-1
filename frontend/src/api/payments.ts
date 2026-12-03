@@ -50,3 +50,43 @@ export function preparePayment(applicationId: number) {
 export function confirmPayment(input: PaymentConfirmInput) {
   return apiFetch<Payment>("/api/payments/confirm", { method: "POST", body: input });
 }
+
+// ---- 결제·환불 내역, 환불 (docs/api.md "환불") ----
+
+export type RefundStatus = "REQUESTED" | "DONE" | "FAILED";
+
+export type RefundRecord = {
+  amount: number;
+  reason: string;
+  status: RefundStatus;
+  requestedAt: string;
+  refundedAt: string | null;
+};
+
+/** 마이페이지 결제·환불 내역의 결제 한 건 */
+export type MyPayment = {
+  paymentId: number;
+  applicationId: number;
+  orderId: string;
+  orderName: string;
+  amount: number;
+  method: string | null;
+  /** DONE(결제 완료) / PARTIAL_CANCELED(부분 환불) / CANCELED(전액 환불) */
+  status: PaymentStatus;
+  approvedAt: string | null;
+  /** 지금 환불하면 돌려받는 금액. 결제 완료(DONE)일 때만 값이 있고, 0이면 환불할 수 없다 */
+  refundableAmount: number | null;
+  /** 적용되는 환불 규정 (예: "개강 전 · 결제액 전액 환불"). DONE일 때만 */
+  refundRule: string | null;
+  /** 마지막 환불 기록 */
+  refund: RefundRecord | null;
+};
+
+export function fetchMyPayments() {
+  return apiFetch<MyPayment[]>("/api/me/payments");
+}
+
+/** 환불 요청. 사유를 비우면 서버가 "회원 요청"으로 저장한다. */
+export function requestRefund(paymentId: number, reason: string) {
+  return apiFetch<MyPayment>(`/api/payments/${paymentId}/refunds`, { method: "POST", body: { reason } });
+}

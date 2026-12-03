@@ -374,6 +374,63 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 선점 10분이 지남 (자리를 반환한다) | `400 PAYMENT_RESERVATION_EXPIRED` |
 | 토스가 거절 (자리를 반환한다. `message`는 토스의 안내 문장) | `400 PAYMENT_FAILED` |
 
+## 환불 (FR-RFD)
+
+- 로그인한 회원만 쓸 수 있다. 다른 회원의 결제는 `403 FORBIDDEN`
+- 환불액은 `RefundPolicy`가 계산한다 (`REQUIREMENTS.md` 6장). 날짜 세는 법:
+  - 총 교육 기간 = 개강일 ~ 종강일 날수 (두 날 모두 포함), 경과 일수 = 개강일 ~ 요청일 날수 (개강일 당일 = 1일)
+  - "1/3 경과 전" = 경과 일수 × 3 < 총 기간, "1/2 경과 전" = 경과 일수 × 2 < 총 기간
+  - 환불액의 원 단위 아래는 버린다
+
+### GET `/api/me/payments` 결제·환불 내역 (U-07)
+
+승인된 적 있는 결제(`DONE`, `PARTIAL_CANCELED`, `CANCELED`)만 최근 결제 순으로 준다. 준비·실패·만료된 시도는 빠진다.
+
+`200 OK`
+
+```json
+[
+  {
+    "paymentId": 1,
+    "applicationId": 1,
+    "orderId": "CF-3f1c...",
+    "orderName": "백엔드 자바 스프링 부트캠프 12기",
+    "amount": 4200000,
+    "method": "카드",
+    "status": "DONE",
+    "approvedAt": "2026-12-03T10:00:05",
+    "refundableAmount": 4200000,
+    "refundRule": "개강 전 · 결제액 전액 환불",
+    "refund": null
+  }
+]
+```
+
+- `refundableAmount`, `refundRule`: 지금 환불을 요청하면 돌려받는 금액과 적용 규정. 결제 완료(`DONE`)일 때만 값이 있고, `0`이면 환불할 수 없다
+- `refund`: 마지막 환불 기록 `{ amount, reason, status(REQUESTED/DONE/FAILED), requestedAt, refundedAt }`. 없으면 `null`
+
+### POST `/api/payments/{paymentId}/refunds` 환불 요청 (FR-RFD-01~04)
+
+```json
+{ "reason": "개인 사정" }
+```
+
+`reason`은 선택, 255자 이하. 비우면(`{}`) "회원 요청"으로 저장한다.
+
+`200 OK` → 내역과 같은 형식의 결제 한 건. 전액 환불이면 `status` `CANCELED`, 일부만 돌려주면 `PARTIAL_CANCELED`
+
+- 토스 취소 API를 부른다. 전액이면 취소 금액 없이, 일부면 `cancelAmount`를 보낸다
+- 성공하면 지원서는 `REFUNDED`가 되고 자리를 반환하며 환불 완료 메일을 보낸다
+
+에러
+
+| 상황 | 응답 |
+| --- | --- |
+| 없는 결제 | `404 NOT_FOUND` |
+| 결제 완료(`DONE`)가 아님 (이미 환불함 등) | `409 PAYMENT_ALREADY_PROCESSED` |
+| 환불 규정상 돌려줄 금액이 없음 (교육 기간 1/2 경과 후) | `400 REFUND_NOT_ALLOWED` |
+| 토스 취소 실패 (환불은 `FAILED`로 남고 결제·지원서는 그대로라 다시 요청할 수 있다) | `400 REFUND_FAILED` |
+
 ## 관리자 과정·기수 (FR-ADM-01~03)
 
 - 모두 관리자(`ADMIN`)만 호출할 수 있다. 비로그인은 `401 UNAUTHORIZED`, 일반 회원은 `403 FORBIDDEN`

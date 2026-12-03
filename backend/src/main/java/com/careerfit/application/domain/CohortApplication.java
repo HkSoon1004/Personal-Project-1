@@ -9,9 +9,8 @@ import java.time.LocalDateTime;
  * 지원서 (application 테이블). 회원이 기수 하나에 내는 지원서이고, 이 프로젝트에서는 주문 역할도 한다.
  * (클래스 이름을 Application으로 하면 시작 클래스 com.careerfit.Application과 헷갈려서 CohortApplication으로 지었다)
  *
- * 상태는 의도가 드러나는 메서드(cancel, accept, reject, confirm, expire)로만 바뀐다. 각 메서드는 바뀐 새 지원서를 돌려주고,
+ * 상태는 의도가 드러나는 메서드(cancel, accept, reject, confirm, expire, refund)로만 바뀐다. 각 메서드는 바뀐 새 지원서를 돌려주고,
  * 허용되지 않은 전이(ApplicationStatus 참고)면 INVALID_APPLICATION_STATUS를 던진다.
- * 환불(refund)은 M4 5단계에서 같은 방식으로 추가한다.
  */
 public class CohortApplication {
 
@@ -86,6 +85,11 @@ public class CohortApplication {
     /** 결제 기한 만료 (FR-PAY-09). 합격(ACCEPTED) 상태에서 기한까지 결제하지 않았을 때 */
     public CohortApplication expire(LocalDateTime now) {
         return changeStatus(ApplicationStatus.EXPIRED, now);
+    }
+
+    /** 환불 완료 (FR-RFD-04). 수강 확정(CONFIRMED)에서만 갈 수 있다. */
+    public CohortApplication refund(LocalDateTime now) {
+        return changeStatus(ApplicationStatus.REFUNDED, now);
     }
 
     /** "결제 기한 24시간 전" 안내 메일을 보냈다고 기록한다. 상태는 바뀌지 않는다. */
