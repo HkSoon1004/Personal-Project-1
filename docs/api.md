@@ -294,6 +294,11 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   4. 화면이 그 세 값으로 **결제 승인**을 호출한다. 서버가 금액을 확인하고 토스 승인 API를 호출한다.
 - 결제 상태: `READY`(선점 중) / `DONE`(승인) / `FAILED`(실패) / `EXPIRED`(10분 경과) / `CANCELED`·`PARTIAL_CANCELED`(환불)
 - 자리 계산은 `db-design.md` 8장을 따른다. 준비 +1, 승인 그대로, 실패·만료 -1
+- 서버가 1분마다 하는 일 (스케줄러, 서버 시작 5초 뒤 첫 실행)
+  - 선점 10분이 지난 `READY` 결제를 `EXPIRED`로 바꾸고 자리를 반환한다
+  - 결제 기한이 지난 `ACCEPTED` 지원서를 `EXPIRED`로 바꾼다. 기한 직전에 결제를 시작해 선점이 남아 있으면 선점이 끝날 때까지 기다린다
+  - 결제 기한 24시간 전에 안내 메일을 한 번 보낸다
+- 서버가 잠들어 스케줄러가 못 돈 경우: 결제 준비에서 자리가 없으면 만료된 선점을 먼저 정리하고 다시 시도한다
 
 ### POST `/api/applications/{applicationId}/payments` 결제 준비 (FR-PAY-01~03)
 
@@ -354,7 +359,8 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 ```
 
 - 같은 요청이 다시 오면(새로고침 등) 토스를 다시 부르지 않고 같은 응답을 준다 (멱등).
-- 토스 승인 후 서버 저장에 실패하면 토스 결제를 취소하고 `400 PAYMENT_FAILED`를 준다 (보상 처리).
+- 토스 승인 후 서버 저장에 실패하면(지원서가 그사이 기한 만료된 경우 포함) 토스 결제를 취소하고 결제를 `CANCELED`로 바꾼 뒤 `400 PAYMENT_FAILED`를 준다 (보상 처리).
+- 토스가 승인하는 사이에 선점 10분이 지나 스케줄러가 만료시켰으면 토스 결제를 취소하고 `400 PAYMENT_RESERVATION_EXPIRED`를 준다.
 - 토스에서 응답을 받지 못하면(연결 실패·시간 초과) 혹시 승인됐을 경우를 대비해 취소를 요청하고 `400 PAYMENT_FAILED`를 준다.
 
 에러

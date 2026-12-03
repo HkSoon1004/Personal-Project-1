@@ -7,6 +7,7 @@ import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.application.service.AdminApplicationService;
 import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.application.service.ApplicationService;
+import com.careerfit.application.service.PaymentDeadlineService;
 import com.careerfit.global.mail.LoggingMailer;
 import com.careerfit.global.mail.Mailer;
 import com.careerfit.payment.controller.PaymentController;
@@ -109,6 +110,8 @@ public final class Application {
         PaymentService paymentService = new PaymentService(paymentRepository, applicationRepository,
                 cohortRepository, courseRepository, memberRepository, paymentGateway,
                 new PaymentNotifier(mailer), clock);
+        PaymentDeadlineService paymentDeadlineService = new PaymentDeadlineService(applicationRepository,
+                paymentRepository, cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         createAdmin(config, memberService);
 
         // 컨트롤러 → 경로 등록
@@ -126,6 +129,7 @@ public final class Application {
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);
+        schedulePaymentDeadlines(server, paymentService, paymentDeadlineService);
         server.start();
         return server;
     }
@@ -148,6 +152,32 @@ public final class Application {
         }
         boolean created = memberService.createAdminIfAbsent(config.admin().loginId(), config.admin().password());
         log.info(created ? "관리자 계정 생성: {}" : "관리자 계정이 이미 있음: {}", config.admin().loginId());
+    }
+
+    /**
+     * 결제 시간 관리를 1분마다 한다 (FR-PAY-08, 09, FR-NTF-01).
+     * ① 선점 10분이 지난 결제의 자리 반환 ② 결제 기한이 지난 합격 지원서 만료 ③ 기한 24시간 전 안내 메일
+     * 서버가 잠들었다 깨어나면(Render 무료 요금제) 시작 5초 뒤 첫 실행에서 밀린 일을 한꺼번에 처리한다.
+     * 결제 준비 요청도 자리가 없으면 만료된 선점을 먼저 정리하므로 스케줄러를 기다리지 않는다.
+     */
+    private static void schedulePaymentDeadlines(ApiServer server, PaymentService paymentService,
+                                                 PaymentDeadlineService paymentDeadlineService) {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleWithFixedDelay(() -> {
+            try {
+                int reservations = paymentService.expireReservations();
+                int applications = paymentDeadlineService.expireOverdueApplications();
+                int reminders = paymentDeadlineService.sendPaymentReminders();
+                if (reservations + applications + reminders > 0) {
+                    log.info("결제 시간 관리: 선점 만료 {}건, 지원서 기한 만료 {}건, 기한 안내 메일 {}건",
+                            reservations, applications, reminders);
+                }
+            } catch (Exception e) {
+                // 예외가 밖으로 나가면 이후 실행이 모두 멈추므로 여기서 잡는다.
+                log.error("결제 시간 관리 실패", e);
+            }
+        }, 5, 60, TimeUnit.SECONDS);
+        server.onStop(scheduler::shutdownNow);
     }
 
     /** 만료된 세션을 1시간마다 지운다. */

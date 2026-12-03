@@ -33,6 +33,15 @@ public class ApplicationNotifier {
         send(member, subject, body);
     }
 
+    /** 결제 기한 24시간 전 안내 (FR-NTF-01) */
+    public void notifyPaymentReminder(Member member, CohortApplication application, Cohort cohort, Course course) {
+        String subject = "[커리어핏] " + course.getTitle() + " " + cohort.getGeneration() + "기 결제 기한 안내";
+        String body = member.getName() + "님, " + course.getTitle() + " " + cohort.getGeneration() + "기 결제 기한이 24시간 남았습니다.\n"
+                + "결제 기한(" + application.getPaymentDueAt().format(DUE_FORMAT) + ")까지 마이페이지에서 결제하시면 수강이 확정됩니다.\n"
+                + "기한이 지나면 합격이 취소됩니다.";
+        send(member, subject, body);
+    }
+
     /** 불합격 안내 */
     public void notifyRejected(Member member, Cohort cohort, Course course) {
         String subject = "[커리어핏] " + course.getTitle() + " " + cohort.getGeneration() + "기 심사 결과 안내";

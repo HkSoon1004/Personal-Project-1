@@ -1,5 +1,6 @@
 package com.careerfit.application.service;
 
+import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.dto.ApplicationRequest;
 import com.careerfit.application.dto.ApplicationResponse;
@@ -73,7 +74,11 @@ public class ApplicationService {
     /** 지원 취소 (FR-APP-03). 심사중(SUBMITTED)이 아니면 400 INVALID_APPLICATION_STATUS. */
     public ApplicationResponse cancel(long memberId, long applicationId) {
         CohortApplication canceled = findOwnApplication(memberId, applicationId).cancel(now());
-        return toResponse(applicationRepository.update(canceled));
+        // 그사이 관리자가 심사했으면 SUBMITTED가 아니므로 저장하지 않는다 (나중 요청이 덮어쓰지 않게).
+        if (!applicationRepository.updateIfStatus(canceled, ApplicationStatus.SUBMITTED)) {
+            throw new BusinessException(ErrorCode.INVALID_APPLICATION_STATUS);
+        }
+        return toResponse(canceled);
     }
 
     private CohortApplication findOwnApplication(long memberId, long applicationId) {

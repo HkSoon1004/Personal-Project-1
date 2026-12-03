@@ -41,8 +41,10 @@ import org.slf4j.LoggerFactory;
  * synchronized 안에서 기다리면 실제 스레드까지 붙잡아 두기 때문이다)
  *
  * <h2>자리(reserved_count) 계산</h2>
- * 결제 준비 +1, 승인 그대로, 실패·만료 -1 (db-design.md 8.1). 자리 반환은 결제 상태를 READY에서
- * 다른 상태로 실제로 바꿨을 때만 한다 (8.2).
+ * 결제 준비 +1, 승인 그대로, 실패·만료 -1 (db-design.md 8.1).
+ * READY인 결제를 다른 상태로 바꿀 때는 항상 updateIfStatus(..., READY)를 쓰고, 실제로 바뀌었을 때만 자리를 반환한다 (8.2).
+ * 선점 만료 스케줄러는 지원서 잠금 없이 돌기 때문에, 승인 중인 결제와 동시에 같은 결제를 바꾸려 할 수 있다.
+ * 이때 한쪽만 성공하므로 자리를 두 번 반환하거나 만료된 자리로 승인하지 않는다.
  */
 public class PaymentService {
 
@@ -99,16 +101,21 @@ public class PaymentService {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "결제할 금액이 없는 기수입니다.");
             }
 
+            boolean seatHandedOver = false;
             Optional<Payment> ready = findReadyPayment(applicationId);
-            if (ready.isPresent() && !ready.get().isReservationExpired(now)) {
-                // 잡아 둔 자리를 새 결제 시도로 넘긴다. 자리 수는 그대로다.
-                paymentRepository.update(ready.get().fail("새 결제 시도로 대체됨", now));
-            } else {
-                // 시간이 지난 선점은 여기서 정리한다 (서버가 잠들어 스케줄러가 못 돌았을 수 있다).
-                ready.ifPresent(expired -> expireReservation(expired, cohort.getId(), now));
-                if (!cohortRepository.reserveSeat(cohort.getId())) {
-                    throw new BusinessException(ErrorCode.COHORT_FULL);
+            if (ready.isPresent()) {
+                Payment previous = ready.get();
+                if (previous.isReservationExpired(now)) {
+                    // 시간이 지난 선점은 여기서 정리한다 (서버가 잠들어 스케줄러가 못 돌았을 수 있다).
+                    expireIfReady(previous, cohort.getId(), now);
+                } else {
+                    // 잡아 둔 자리를 새 결제 시도로 넘긴다. 자리 수는 그대로다.
+                    seatHandedOver = paymentRepository.updateIfStatus(
+                            previous.fail("새 결제 시도로 대체됨", now), PaymentStatus.READY);
                 }
+            }
+            if (!seatHandedOver) {
+                reserveSeat(cohort.getId());
             }
 
             Payment payment = paymentRepository.save(
@@ -149,7 +156,7 @@ public class PaymentService {
                 throw new BusinessException(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
             }
             if (payment.isReservationExpired(now())) {
-                expireReservation(payment, cohort.getId(), now());
+                expireIfReady(payment, cohort.getId(), now());
                 throw new BusinessException(ErrorCode.PAYMENT_RESERVATION_EXPIRED);
             }
             if (application.getStatus() != ApplicationStatus.ACCEPTED) {
@@ -171,29 +178,46 @@ public class PaymentService {
                 // 응답을 못 받았으면 PG에서는 승인됐을 수도 있다. 자리를 반환하기 전에 취소를 한 번 요청해 둔다.
                 cancelAtGatewayQuietly(paymentKey, "승인 결과를 확인하지 못해 취소");
             }
-            paymentRepository.update(payment.fail(e.getMessage(), now()));
-            cohortRepository.releaseSeat(cohortId);
+            if (paymentRepository.updateIfStatus(payment.fail(e.getMessage(), now()), PaymentStatus.READY)) {
+                cohortRepository.releaseSeat(cohortId);
+            }
             throw new BusinessException(ErrorCode.PAYMENT_FAILED, e.getMessage());
         }
     }
 
     /**
      * PG 승인 뒤 저장. 여기서 실패하면 돈은 빠져나갔는데 수강 확정이 안 된 상태가 되므로
-     * PG 결제를 취소하고(보상 처리, FR-PAY-07) 바꾼 것을 되돌린다.
+     * PG 결제를 취소한다(보상 처리, FR-PAY-07).
+     * <ul>
+     *   <li>결제를 READY → DONE으로 바꾸지 못함: 승인하는 사이에 스케줄러가 선점을 만료시켰다.
+     *       자리는 이미 반환됐으므로 PG 결제만 취소하고 400 PAYMENT_RESERVATION_EXPIRED</li>
+     *   <li>지원서를 ACCEPTED → CONFIRMED로 바꾸지 못함(기한 만료 등) 또는 저장 중 오류:
+     *       PG 결제를 취소하고 결제를 FAILED로 되돌려 자리를 반환한 뒤 400 PAYMENT_FAILED</li>
+     * </ul>
      */
     private PaymentResponse saveApproval(Payment ready, CohortApplication accepted, Cohort cohort,
                                          PgApproval approval) {
-        Payment done;
-        CohortApplication confirmed;
+        LocalDateTime now = now();
+        Payment done = ready.approve(approval.paymentKey(), approval.method(),
+                approval.approvedAt() != null ? approval.approvedAt() : now, now);
+        if (!paymentRepository.updateIfStatus(done, PaymentStatus.READY)) {
+            log.warn("승인 중에 선점이 만료됨. PG 결제를 취소한다 (orderId {})", ready.getOrderId());
+            cancelAtGatewayQuietly(approval.paymentKey(), "결제 시간 초과");
+            throw new BusinessException(ErrorCode.PAYMENT_RESERVATION_EXPIRED);
+        }
+
+        CohortApplication confirmed = accepted.confirm(now);
+        boolean applicationSaved;
         try {
-            LocalDateTime now = now();
-            done = paymentRepository.update(ready.approve(approval.paymentKey(), approval.method(),
-                    approval.approvedAt() != null ? approval.approvedAt() : now, now));
-            confirmed = applicationRepository.update(accepted.confirm(now));
+            applicationSaved = applicationRepository.updateIfStatus(confirmed, ApplicationStatus.ACCEPTED);
         } catch (RuntimeException e) {
-            log.error("PG 승인 후 저장 실패. PG 결제를 취소한다 (orderId {})", ready.getOrderId(), e);
+            log.error("PG 승인 후 지원서 저장 실패 (orderId {})", ready.getOrderId(), e);
+            applicationSaved = false;
+        }
+        if (!applicationSaved) {
+            log.error("PG 승인 후 수강 확정을 저장하지 못함. PG 결제를 취소한다 (orderId {})", ready.getOrderId());
             cancelAtGatewayQuietly(approval.paymentKey(), "결제 처리 중 서버 오류");
-            rollBack(ready, accepted, cohort.getId());
+            rollBack(done, cohort.getId());
             throw new BusinessException(ErrorCode.PAYMENT_FAILED,
                     "결제를 처리하지 못해 결제를 취소했습니다. 잠시 후 다시 시도해 주세요.");
         }
@@ -207,16 +231,16 @@ public class PaymentService {
     }
 
     /**
-     * 저장 도중 실패했을 때 되돌리기. 메모리 저장소에는 트랜잭션이 없어서 직접 원래 값으로 덮어쓴다.
-     * DB를 붙이면 트랜잭션 롤백이 이 일을 하고, 여기서는 결제를 FAILED로 바꾸고 자리를 반환하는 일만 남는다.
+     * 승인(DONE)으로 저장한 결제를 취소(CANCELED)로 바꾸고 자리를 반환한다. PG 결제는 호출한 쪽이 이미 취소했다.
+     * DB를 붙이면 결제·지원서 저장을 한 트랜잭션으로 묶어, 지원서 저장이 실패하면 결제 저장도 함께 롤백된다.
      */
-    private void rollBack(Payment ready, CohortApplication accepted, long cohortId) {
+    private void rollBack(Payment done, long cohortId) {
         try {
-            applicationRepository.update(accepted);
-            paymentRepository.update(ready.fail("승인 후 저장 실패로 결제 취소", now()));
-            cohortRepository.releaseSeat(cohortId);
+            if (paymentRepository.updateIfStatus(done.cancel("승인 후 저장 실패로 결제 취소", now()), PaymentStatus.DONE)) {
+                cohortRepository.releaseSeat(cohortId);
+            }
         } catch (RuntimeException e) {
-            log.error("결제 되돌리기 실패. 수동 확인 필요 (orderId {})", ready.getOrderId(), e);
+            log.error("결제 되돌리기 실패. 수동 확인 필요 (orderId {})", done.getOrderId(), e);
         }
     }
 
@@ -230,11 +254,43 @@ public class PaymentService {
         }
     }
 
-    /** 선점 만료: 결제를 EXPIRED로 바꾸고 자리를 반환한다 (FR-PAY-08). */
-    private void expireReservation(Payment payment, long cohortId, LocalDateTime now) {
-        paymentRepository.update(payment.expire(now));
+    /**
+     * 선점 10분이 지난 결제를 모두 EXPIRED로 바꾸고 자리를 반환한다 (FR-PAY-08). 스케줄러가 1분마다 부른다.
+     *
+     * @return 만료시킨 결제 수
+     */
+    public int expireReservations() {
+        LocalDateTime now = now();
+        int expired = 0;
+        for (Payment payment : paymentRepository.findExpiredReservations(now)) {
+            long cohortId = applicationRepository.findById(payment.getApplicationId()).orElseThrow().getCohortId();
+            if (expireIfReady(payment, cohortId, now)) {
+                expired++;
+            }
+        }
+        return expired;
+    }
+
+    /** 자리 하나 선점. 꽉 찼으면 시간이 지난 선점을 정리한 뒤 한 번 더 시도한다. 그래도 없으면 409 COHORT_FULL */
+    private void reserveSeat(long cohortId) {
+        if (cohortRepository.reserveSeat(cohortId)) {
+            return;
+        }
+        // 서버가 잠들어 있던 동안 만료된 선점이 자리를 차지하고 있을 수 있다 (Render 무료 요금제).
+        if (expireReservations() > 0 && cohortRepository.reserveSeat(cohortId)) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.COHORT_FULL);
+    }
+
+    /** 결제가 아직 READY면 EXPIRED로 바꾸고 자리를 반환한다. 다른 요청이 먼저 바꿨으면 아무것도 하지 않는다. */
+    private boolean expireIfReady(Payment payment, long cohortId, LocalDateTime now) {
+        if (!paymentRepository.updateIfStatus(payment.expire(now), PaymentStatus.READY)) {
+            return false;
+        }
         cohortRepository.releaseSeat(cohortId);
         log.info("결제 선점 만료 (orderId {})", payment.getOrderId());
+        return true;
     }
 
     private Optional<Payment> findReadyPayment(long applicationId) {

@@ -1,6 +1,8 @@
 package com.careerfit.application.repository;
 
+import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,7 +19,17 @@ public interface ApplicationRepository {
     /** 이미 저장된 지원서를 바꾼 내용으로 덮어쓴다. 없는 지원서면 NOT_FOUND. */
     CohortApplication update(CohortApplication application);
 
+    /**
+     * 저장된 지원서의 상태가 expected일 때만 덮어쓴다. 바꿨으면 true, 그사이 다른 요청이 상태를 바꿨으면 false.
+     * DB의 "UPDATE application SET ... WHERE id = ? AND status = ?"(영향받은 행 수 1/0)과 같은 역할이다.
+     * 스케줄러와 사용자 요청이 같은 지원서를 동시에 바꿔도 한쪽만 성공한다.
+     */
+    boolean updateIfStatus(CohortApplication application, ApplicationStatus expected);
+
     Optional<CohortApplication> findById(long id);
+
+    /** 합격(ACCEPTED) 상태이고 결제 기한이 time 이전(같은 시각 포함)인 지원서 (만료·안내 메일 스케줄러) */
+    List<CohortApplication> findAcceptedDueBefore(LocalDateTime time);
 
     boolean existsByMemberIdAndCohortId(long memberId, long cohortId);
 

@@ -96,6 +96,7 @@ Spring/JPA 없이 **JDBC로 SQL을 직접 작성**하는 것을 전제로 한다
 | 결제 실패 | -1 | `READY → FAILED` |
 | 선점 10분 만료 | -1 | `READY → EXPIRED` |
 | 환불 완료 | -1 | `DONE → CANCELED` 또는 `PARTIAL_CANCELED` |
+| 승인 후 저장 실패 (PG 취소, 보상 처리) | -1 | `DONE → CANCELED` |
 
 ### 8.2 자리를 두 번 반환하지 않기
 

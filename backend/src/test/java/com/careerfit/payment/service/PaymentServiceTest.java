@@ -339,11 +339,11 @@ class PaymentServiceTest {
         // 수강 확정(CONFIRMED) 저장만 실패하는 저장소로 바꿔 끼운다.
         applications = new InMemoryApplicationRepository() {
             @Override
-            public CohortApplication update(CohortApplication application) {
+            public boolean updateIfStatus(CohortApplication application, ApplicationStatus expected) {
                 if (application.getStatus() == ApplicationStatus.CONFIRMED) {
                     throw new IllegalStateException("저장 실패 (테스트)");
                 }
-                return super.update(application);
+                return super.updateIfStatus(application, expected);
             }
         };
         service = newService();
@@ -356,7 +356,7 @@ class PaymentServiceTest {
         assertThat(gateway.cancelCalls()).containsExactly(
                 new FakePaymentGateway.CancelCall("pay-key", "결제 처리 중 서버 오류", null));
         assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus())
-                .isEqualTo(PaymentStatus.FAILED);
+                .isEqualTo(PaymentStatus.CANCELED); // PG에서 승인됐다가 취소됐다
         assertThat(applications.findById(applicationId).orElseThrow().getStatus())
                 .isEqualTo(ApplicationStatus.ACCEPTED);
         assertThat(reservedCount(cohortId)).isZero();
@@ -370,5 +370,75 @@ class PaymentServiceTest {
                 ErrorCode.NOT_FOUND);
         assertError(() -> service.confirm(2L, new PaymentConfirmRequest("pay-key", ready.orderId(), PRICE)),
                 ErrorCode.FORBIDDEN);
+    }
+
+    // ---- 선점 만료 (스케줄러) ----
+
+    @Test
+    void 선점_10분이_지난_결제는_만료되고_자리가_반환된다() {
+        long cohortId = cohort(30);
+        PaymentReadyResponse ready = service.prepare(MEMBER, acceptedApplication(MEMBER, cohortId));
+
+        clock.advance(Duration.ofMinutes(10).minusSeconds(1));
+        assertThat(service.expireReservations()).isZero();
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(service.expireReservations()).isEqualTo(1);
+        assertThat(service.expireReservations()).isZero(); // 두 번 반환하지 않는다
+        assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.EXPIRED);
+        assertThat(reservedCount(cohortId)).isZero();
+    }
+
+    @Test
+    void 자리가_꽉_찼어도_만료된_선점이_있으면_정리하고_자리를_잡는다() {
+        long cohortId = cohort(1);
+        service.prepare(2L, acceptedApplication(2L, cohortId)); // 다른 사람이 잡고 결제하지 않았다
+        clock.advance(Duration.ofMinutes(10)); // 서버가 잠들어 스케줄러가 돌지 못한 상황
+        long applicationId = acceptedApplication(MEMBER, cohortId);
+
+        PaymentReadyResponse ready = service.prepare(MEMBER, applicationId);
+
+        assertThat(ready.amount()).isEqualTo(PRICE);
+        assertThat(reservedCount(cohortId)).isEqualTo(1);
+    }
+
+    @Test
+    void 승인하는_사이에_선점이_만료되면_PG_결제를_취소하고_자리는_한_번만_반환한다() {
+        long cohortId = cohort(30);
+        PaymentReadyResponse ready = service.prepare(MEMBER, acceptedApplication(MEMBER, cohortId));
+        // 토스가 승인하는 동안 10분이 지나 스케줄러가 선점을 만료시킨 상황
+        gateway.onConfirm(() -> {
+            clock.advance(Duration.ofMinutes(10));
+            service.expireReservations();
+        });
+
+        assertError(() -> confirm(ready, "pay-key"), ErrorCode.PAYMENT_RESERVATION_EXPIRED);
+
+        assertThat(gateway.cancelCalls()).extracting(FakePaymentGateway.CancelCall::paymentKey)
+                .containsExactly("pay-key");
+        assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.EXPIRED);
+        assertThat(reservedCount(cohortId)).isZero();
+    }
+
+    @Test
+    void 승인하는_사이에_지원서가_만료되면_PG_결제를_취소하고_자리를_반환한다() {
+        long cohortId = cohort(30);
+        long applicationId = acceptedApplication(MEMBER, cohortId);
+        PaymentReadyResponse ready = service.prepare(MEMBER, applicationId);
+        gateway.onConfirm(() -> {
+            CohortApplication accepted = applications.findById(applicationId).orElseThrow();
+            applications.updateIfStatus(accepted.expire(NOW), ApplicationStatus.ACCEPTED);
+        });
+
+        assertError(() -> confirm(ready, "pay-key"), ErrorCode.PAYMENT_FAILED);
+
+        assertThat(gateway.cancelCalls()).hasSize(1);
+        assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.CANCELED);
+        assertThat(applications.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.EXPIRED);
+        assertThat(reservedCount(cohortId)).isZero();
     }
 }

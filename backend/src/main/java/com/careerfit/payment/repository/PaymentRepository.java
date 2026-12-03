@@ -1,6 +1,8 @@
 package com.careerfit.payment.repository;
 
 import com.careerfit.payment.domain.Payment;
+import com.careerfit.payment.domain.PaymentStatus;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +15,17 @@ public interface PaymentRepository {
     /** 이미 저장된 결제를 바꾼 내용으로 덮어쓴다. */
     Payment update(Payment payment);
 
+    /**
+     * 저장된 결제의 상태가 expected일 때만 덮어쓴다. 바꿨으면 true, 그사이 다른 요청이 상태를 바꿨으면 false.
+     * DB의 "UPDATE payment SET ... WHERE id = ? AND status = ?"와 같은 역할이다 (db-design.md 8.2).
+     * 자리 반환은 이 메서드가 true를 돌려줬을 때만 한다. 그래야 같은 자리를 두 번 반환하지 않는다.
+     */
+    boolean updateIfStatus(Payment payment, PaymentStatus expected);
+
     Optional<Payment> findById(long id);
+
+    /** 선점 중(READY)이고 선점 만료 시각이 time 이전(같은 시각 포함)인 결제 (선점 만료 스케줄러) */
+    List<Payment> findExpiredReservations(LocalDateTime time);
 
     Optional<Payment> findByOrderId(String orderId);
 

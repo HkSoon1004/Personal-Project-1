@@ -74,6 +74,16 @@ public class Payment {
                 reservedUntil, approvedAt, reason, createdAt, now);
     }
 
+    /**
+     * 승인된 결제의 전액 취소. 환불(M4 5단계)과, 승인 후 저장에 실패했을 때의 보상 처리에서 쓴다.
+     * 사유는 failReason에 남긴다. 호출한 쪽이 자리를 반환한다.
+     */
+    public Payment cancel(String reason, LocalDateTime now) {
+        checkCanChangeTo(PaymentStatus.CANCELED);
+        return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.CANCELED,
+                reservedUntil, approvedAt, reason, createdAt, now);
+    }
+
     /** 선점 만료 (FR-PAY-08). 호출한 쪽이 자리를 반환한다. */
     public Payment expire(LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.EXPIRED);

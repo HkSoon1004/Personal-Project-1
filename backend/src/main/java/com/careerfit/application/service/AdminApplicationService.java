@@ -81,7 +81,11 @@ public class AdminApplicationService {
             case REJECTED -> application.reject(now);
             default -> throw new IllegalArgumentException("심사 결과가 아닙니다: " + result); // ReviewRequest가 먼저 막는다
         };
-        CohortApplication saved = applicationRepository.update(reviewed);
+        // 그사이 회원이 취소했으면 SUBMITTED가 아니므로 저장하지 않는다 (나중 요청이 덮어쓰지 않게).
+        if (!applicationRepository.updateIfStatus(reviewed, ApplicationStatus.SUBMITTED)) {
+            throw new BusinessException(ErrorCode.INVALID_APPLICATION_STATUS);
+        }
+        CohortApplication saved = reviewed;
 
         // 저장이 끝난 뒤에 메일을 보낸다. 메일이 실패해도 심사 결과는 그대로 둔다 (ApplicationNotifier가 로그만 남김).
         Member member = findMember(saved.getMemberId());

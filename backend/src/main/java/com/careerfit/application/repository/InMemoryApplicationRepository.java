@@ -1,8 +1,10 @@
 package com.careerfit.application.repository;
 
+import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.global.error.BusinessException;
 import com.careerfit.global.error.ErrorCode;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +44,27 @@ public class InMemoryApplicationRepository implements ApplicationRepository {
         }
         applicationsById.put(application.getId(), application);
         return application;
+    }
+
+    @Override
+    public synchronized boolean updateIfStatus(CohortApplication application, ApplicationStatus expected) {
+        CohortApplication stored = applicationsById.get(application.getId());
+        if (stored == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "지원서를 찾을 수 없습니다.");
+        }
+        if (stored.getStatus() != expected) {
+            return false;
+        }
+        applicationsById.put(application.getId(), application);
+        return true;
+    }
+
+    @Override
+    public synchronized List<CohortApplication> findAcceptedDueBefore(LocalDateTime time) {
+        return applicationsById.values().stream()
+                .filter(app -> app.getStatus() == ApplicationStatus.ACCEPTED)
+                .filter(app -> app.getPaymentDueAt() != null && !app.getPaymentDueAt().isAfter(time))
+                .toList();
     }
 
     @Override

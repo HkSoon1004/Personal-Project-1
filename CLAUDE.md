@@ -139,8 +139,8 @@ docker compose up -d
 - [ ] M4. 결제와 환불 (1차 완료)
   - [x] 결정: 결제 기한 72시간, 선점 10분, 선점은 결제 시작 시, 환불 비율은 REQUIREMENTS 6장 그대로 (2026-12-03). 토스는 문서용 테스트 키(`TOSS_SECRET_KEY`, `VITE_TOSS_CLIENT_KEY`)
   - [x] 결제 준비(정원 선점)·승인 API (2026-12-03, `payment` 패키지. PG는 `PaymentGateway` 인터페이스 + `TossPaymentGateway`(JDK HttpClient), 지원서 단위 잠금, 금액 검증·멱등·보상 취소, 명세는 `docs/api.md` "결제")
-  - [x] 프론트 U-08 결제 → U-09 결과 (2026-12-03, `@tosspayments/tosspayments-sdk` 결제위젯, 성공 화면에서 승인 API 호출. 배포 사이트 확인 대기)
-  - [ ] 스케줄러: 선점 10분 만료, 결제 기한 만료, 기한 24시간 전 메일
+  - [x] 프론트 U-08 결제 → U-09 결과 (2026-12-03, `@tosspayments/tosspayments-sdk` 결제위젯, 성공 화면에서 승인 API 호출. 배포 사이트에서 결제·수강 확정 확인, 과정 상세는 내 지원 상태에 맞는 버튼 표시)
+  - [x] 스케줄러: 선점 10분 만료, 결제 기한 만료, 기한 24시간 전 메일 (2026-12-03, 1분마다. `PaymentService.expireReservations`, `PaymentDeadlineService`. 상태 변경은 `updateIfStatus`(WHERE status = ?와 같은 역할)로 한쪽만 성공)
   - [ ] 환불 (`RefundPolicy` + 경계값 테스트), 마이페이지 결제·환불 내역
   - [ ] 관리자 A-05 결제·환불 현황, A-01 대시보드
   - [ ] 실제 메일 발송 (`LoggingMailer` 교체)

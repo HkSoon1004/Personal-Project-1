@@ -1,6 +1,8 @@
 package com.careerfit.payment.repository;
 
 import com.careerfit.payment.domain.Payment;
+import com.careerfit.payment.domain.PaymentStatus;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +35,27 @@ public class InMemoryPaymentRepository implements PaymentRepository {
         }
         paymentsById.put(payment.getId(), payment);
         return payment;
+    }
+
+    @Override
+    public synchronized boolean updateIfStatus(Payment payment, PaymentStatus expected) {
+        Payment stored = paymentsById.get(payment.getId());
+        if (stored == null) {
+            throw new IllegalStateException("저장되지 않은 결제입니다: " + payment.getId());
+        }
+        if (stored.getStatus() != expected) {
+            return false;
+        }
+        paymentsById.put(payment.getId(), payment);
+        return true;
+    }
+
+    @Override
+    public synchronized List<Payment> findExpiredReservations(LocalDateTime time) {
+        return paymentsById.values().stream()
+                .filter(payment -> payment.getStatus() == PaymentStatus.READY)
+                .filter(payment -> !payment.getReservedUntil().isAfter(time))
+                .toList();
     }
 
     @Override

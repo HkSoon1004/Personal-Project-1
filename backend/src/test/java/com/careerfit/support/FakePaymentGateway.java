@@ -24,10 +24,16 @@ public class FakePaymentGateway implements PaymentGateway {
     private final List<ConfirmCall> confirmCalls = new CopyOnWriteArrayList<>();
     private final List<CancelCall> cancelCalls = new CopyOnWriteArrayList<>();
     private volatile PaymentGatewayException nextConfirmFailure;
+    private volatile Runnable onConfirm;
 
     @Override
     public PgApproval confirm(String paymentKey, String orderId, long amount) {
         confirmCalls.add(new ConfirmCall(paymentKey, orderId, amount));
+        Runnable hook = onConfirm;
+        if (hook != null) {
+            onConfirm = null;
+            hook.run();
+        }
         PaymentGatewayException failure = nextConfirmFailure;
         if (failure != null) {
             nextConfirmFailure = null;
@@ -39,6 +45,11 @@ public class FakePaymentGateway implements PaymentGateway {
     @Override
     public void cancel(String paymentKey, String reason, Long cancelAmount) {
         cancelCalls.add(new CancelCall(paymentKey, reason, cancelAmount));
+    }
+
+    /** 다음 승인 요청을 처리하는 도중에 할 일 (예: 그사이 스케줄러가 도는 상황 만들기) */
+    public void onConfirm(Runnable action) {
+        this.onConfirm = action;
     }
 
     /** 다음 승인 요청 한 번을 실패시킨다. */
