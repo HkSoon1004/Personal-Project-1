@@ -1,0 +1,52 @@
+import { apiFetch } from "./client";
+
+// 결제 API (docs/api.md "결제")
+// 흐름: 결제 준비(자리 선점) → 토스 결제창 → /payments/success로 돌아옴 → 결제 승인
+
+/** 결제 준비 응답. 이 값으로 토스 결제창을 띄운다. */
+export type PaymentReady = {
+  paymentId: number;
+  applicationId: number;
+  /** 서버가 만든 주문 번호 */
+  orderId: string;
+  /** 결제창에 보일 상품 이름 (예: "백엔드 자바 스프링 부트캠프 12기") */
+  orderName: string;
+  /** 결제 금액 (원). 서버가 정한 값이다 */
+  amount: number;
+  /** 자리 선점 만료 시각 "2026-12-03T10:10:00" (서울 기준) */
+  reservedUntil: string;
+};
+
+export type PaymentStatus = "READY" | "DONE" | "PARTIAL_CANCELED" | "CANCELED" | "FAILED" | "EXPIRED";
+
+/** 결제 승인 결과 */
+export type Payment = {
+  paymentId: number;
+  applicationId: number;
+  orderId: string;
+  orderName: string;
+  amount: number;
+  status: PaymentStatus;
+  /** 결제 수단 (예: "카드", "간편결제") */
+  method: string | null;
+  approvedAt: string | null;
+  /** 승인되면 CONFIRMED (수강 확정) */
+  applicationStatus: string;
+};
+
+/** 결제창이 성공 주소로 돌려준 값 */
+export type PaymentConfirmInput = {
+  paymentKey: string;
+  orderId: string;
+  amount: number;
+};
+
+/** 결제 준비: 자리를 10분 동안 선점하고 주문 번호·금액을 받는다. */
+export function preparePayment(applicationId: number) {
+  return apiFetch<PaymentReady>(`/api/applications/${applicationId}/payments`, { method: "POST" });
+}
+
+/** 결제 승인: 서버가 금액을 확인하고 토스 승인을 호출한다. 같은 요청을 다시 보내도 결과는 같다. */
+export function confirmPayment(input: PaymentConfirmInput) {
+  return apiFetch<Payment>("/api/payments/confirm", { method: "POST", body: input });
+}

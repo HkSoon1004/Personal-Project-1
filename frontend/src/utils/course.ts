@@ -32,6 +32,9 @@ export const formatPrice = (won: number) => `${won.toLocaleString("ko-KR")}원`;
 /** "2027-01-04" 또는 "2026-12-15T23:59:59" → "2027.01.04" */
 export const formatDate = (value: string) => value.slice(0, 10).replace(/-/g, ".");
 
+/** "2026-12-03T10:00:05" → "2026.12.03 10:00" */
+export const formatDateTime = (value: string) => `${formatDate(value)} ${value.slice(11, 16)}`;
+
 /** 지금 서울 날짜 "2026-12-02" (사용자 컴퓨터 시간대와 상관없이 서울 기준) */
 const todayInSeoul = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
