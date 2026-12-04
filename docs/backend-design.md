@@ -22,7 +22,7 @@ DB 관련 내용은 [`db-design.md`](db-design.md), 테이블은 [`erd.md`](erd.
 | 입력 검증 | 직접 작성 | 요청 DTO(record)의 생성자에서 검사하고 실패 시 `BusinessException` |
 | 스케줄러 | `ScheduledExecutorService` (JDK) | 선점 만료, 결제 기한 만료, 안내 메일, 만료 세션 정리 |
 | PG 연동 | `java.net.http.HttpClient` (JDK) | `PaymentGateway` 인터페이스 뒤에 숨기고 테스트는 가짜 구현 |
-| 메일 | M4에서 결정 | `MailSender` 인터페이스. 그전까지는 로그만 남기는 구현 |
+| 메일 | 보류 (최종 마무리 때 여유가 되면 추가) | `Mailer` 인터페이스 + 로그만 남기는 `LoggingMailer`. 추가한다면 HTTP API 메일 서비스(후보 Brevo) |
 | 빌드 | Gradle (`application` 플러그인) | `./gradlew run`으로 실행, `installDist`로 배포 묶음 생성 |
 | 테스트 | JUnit 5, AssertJ, Testcontainers | API 테스트는 실제 서버를 임의 포트로 띄우고 `HttpClient`로 호출 |
 
@@ -112,4 +112,4 @@ Spring용 문서 도구(springdoc)를 쓰지 않으므로 API 명세는 문서�
 
 ## 6. 미정 사항
 
-- 메일 발송 방식 (M4)
+- 실제 메일 발송 (2026-12-04 보류. Render 무료 플랜은 SMTP가 막힐 수 있어 HTTP API 방식, 자기 도메인이 없어 보내는 사람 주소 인증만으로 보낼 수 있는 Brevo가 후보)

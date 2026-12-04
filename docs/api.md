@@ -593,7 +593,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 - 합격하면 `paymentDueAt` = 심사 시각 + 72시간. `reviewedAt`은 합격·불합격 모두 기록한다
 - 심사중(`SUBMITTED`)이 아니면 `400 INVALID_APPLICATION_STATUS` (이미 심사했거나 회원이 취소한 지원서)
 - 없는 지원서는 `404 NOT_FOUND`
-- 처리 후 회원에게 안내 메일을 보낸다 (FR-NTF-01). **M3에서는 실제로 보내지 않고 서버 로그에 내용을 남긴다** (`LoggingMailer`, 받는 사람 이메일은 일부 가림). 메일이 실패해도 심사 결과는 저장된다
+- 처리 후 회원에게 안내 메일을 보낸다 (FR-NTF-01). **지금은 실제로 보내지 않고 서버 로그에 내용을 남긴다** (실제 발송은 보류) (`LoggingMailer`, 받는 사람 이메일은 일부 가림). 메일이 실패해도 심사 결과는 저장된다
 
 ## 관리자 결제·환불 현황 (FR-ADM-05)
 

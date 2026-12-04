@@ -136,15 +136,15 @@ docker compose up -d
   - [x] 프론트 U-05 지원서 작성 → U-06 지원 완료 → U-07 지원 현황·취소 연결 (2026-12-02, 회원별 데이터는 queryKey `["me", ...]`, 로그아웃·회원 변경 시 지움)
   - [x] 관리자 지원자 목록·합격/불합격 API + A-04 화면 + 사이드바 링크 수정 (2026-12-02, 안내 메일은 `Mailer` 인터페이스 + `LoggingMailer`, 사이드바는 `/admin/applications` → 모집 중인 기수로 이동, A-03에 "지원자" 링크)
   - [x] 배포 사이트에서 지원 → 합격 확인 (2026-12-02)
-- [ ] M4. 결제와 환불 (1차 완료)
+- [x] M4. 결제와 환불 (2026-12-04, 배포 사이트에서 지원부터 환불까지 확인. 실제 메일 발송만 보류)
   - [x] 결정: 결제 기한 72시간, 선점 10분, 선점은 결제 시작 시, 환불 비율은 REQUIREMENTS 6장 그대로 (2026-12-03). 토스는 문서용 테스트 키(`TOSS_SECRET_KEY`, `VITE_TOSS_CLIENT_KEY`)
   - [x] 결제 준비(정원 선점)·승인 API (2026-12-03, `payment` 패키지. PG는 `PaymentGateway` 인터페이스 + `TossPaymentGateway`(JDK HttpClient), 지원서 단위 잠금, 금액 검증·멱등·보상 취소, 명세는 `docs/api.md` "결제")
   - [x] 프론트 U-08 결제 → U-09 결과 (2026-12-03, `@tosspayments/tosspayments-sdk` 결제위젯, 성공 화면에서 승인 API 호출. 배포 사이트에서 결제·수강 확정 확인, 과정 상세는 내 지원 상태에 맞는 버튼 표시)
   - [x] 스케줄러: 선점 10분 만료, 결제 기한 만료, 기한 24시간 전 메일 (2026-12-03, 1분마다. `PaymentService.expireReservations`, `PaymentDeadlineService`. 상태 변경은 `updateIfStatus`(WHERE status = ?와 같은 역할)로 한쪽만 성공)
   - [x] 환불 (`RefundPolicy` + 경계값 테스트), 마이페이지 결제·환불 내역 (2026-12-03, `refund` 패키지, `GET /api/me/payments`, `POST /api/payments/{id}/refunds`. 결제·환불은 `KeyedLocks`로 지원서 단위 잠금 공유. 자동 재시도는 2차)
   - [x] 관리자 A-05 결제·환불 현황, A-01 대시보드 (2026-12-03, `GET /api/admin/payments?cohortId=`, `GET /api/admin/dashboard`. 결제 현황 서비스는 `refund` 패키지, 대시보드는 `dashboard` 패키지. 상태 필터는 화면에서, 시안의 기간 입력은 뺌)
-  - [ ] 실제 메일 발송 (`LoggingMailer` 교체)
-  - [ ] 배포 사이트에서 지원부터 환불까지 확인
+  - [ ] 실제 메일 발송 (`LoggingMailer` 교체) → **보류 (2026-12-04)**: 지금은 로그로 대신하고, 최종 마무리 단계에서 여유가 되면 추가. 후보는 Brevo(도메인 없이 보내는 사람 주소 인증만으로 발송 가능, HTTP API라 Render SMTP 차단과 무관)
+  - [x] 배포 사이트에서 지원부터 환불까지 확인 (2026-12-03, 5·6단계 작업 중 사용자가 확인)
 - [ ] M5~. 2차 기능
 
 진행하면서 이 체크리스트와 결정 사항을 갱신한다.
