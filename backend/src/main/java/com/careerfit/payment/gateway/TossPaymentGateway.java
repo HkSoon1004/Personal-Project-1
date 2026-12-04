@@ -61,22 +61,32 @@ public class TossPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void cancel(String paymentKey, String reason, Long cancelAmount) {
+    public void cancel(String paymentKey, String reason, Long cancelAmount, String idempotencyKey) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("cancelReason", reason);
         if (cancelAmount != null) {
             request.put("cancelAmount", cancelAmount);
         }
-        post("/v1/payments/" + URLEncoder.encode(paymentKey, StandardCharsets.UTF_8) + "/cancel", request);
+        post("/v1/payments/" + URLEncoder.encode(paymentKey, StandardCharsets.UTF_8) + "/cancel", request,
+                idempotencyKey);
     }
 
     private JsonNode post(String path, Map<String, ?> requestBody) {
+        return post(path, requestBody, null);
+    }
+
+    /** idempotencyKey가 있으면 토스의 Idempotency-Key 헤더로 보낸다. 토스는 같은 키의 요청을 한 번만 처리한다. */
+    private JsonNode post(String path, Map<String, ?> requestBody, String idempotencyKey) {
         HttpRequest request;
         try {
-            request = HttpRequest.newBuilder(baseUri.resolve(path))
+            HttpRequest.Builder builder = HttpRequest.newBuilder(baseUri.resolve(path))
                     .timeout(REQUEST_TIMEOUT)
                     .header("Authorization", authorization)
-                    .header("Content-Type", "application/json")
+                    .header("Content-Type", "application/json");
+            if (idempotencyKey != null) {
+                builder.header("Idempotency-Key", idempotencyKey);
+            }
+            request = builder
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)))
                     .build();
         } catch (JsonProcessingException e) {

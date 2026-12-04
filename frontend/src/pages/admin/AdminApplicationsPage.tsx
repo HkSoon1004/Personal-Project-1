@@ -79,6 +79,12 @@ export default function AdminApplicationsPage() {
         <CohortSelect cohortId={cohortId} />
       </div>
 
+      {cohort.status === "CANCELED" && (
+        <p role="status" className="bg-canvas border border-hairline rounded-md p-md font-body text-body-sm text-ink">
+          최소 개강 인원에 미치지 못해 폐강된 기수예요. 더 심사할 수 없고, 수강 확정자는 전액 환불돼요.
+        </p>
+      )}
+
       {/* 1. 기수 현황 */}
       <Summary data={query.data} />
 

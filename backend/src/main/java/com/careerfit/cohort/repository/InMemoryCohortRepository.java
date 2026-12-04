@@ -37,6 +37,16 @@ public class InMemoryCohortRepository implements CohortRepository {
         return updated;
     }
 
+    @Override
+    public synchronized boolean updateStatusIf(Cohort changed, CohortStatus expected) {
+        Cohort stored = cohortsById.get(changed.getId());
+        if (stored == null || stored.getStatus() != expected) {
+            return false;
+        }
+        cohortsById.put(stored.getId(), changed.keepingSeatsOf(stored));
+        return true;
+    }
+
     /** synchronized라서 "남은 자리 확인 + 1 증가"가 다른 요청에 끼어들지 않고 한 번에 실행된다. */
     @Override
     public synchronized boolean reserveSeat(long cohortId) {

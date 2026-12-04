@@ -18,7 +18,7 @@ public class FakePaymentGateway implements PaymentGateway {
     public record ConfirmCall(String paymentKey, String orderId, long amount) {
     }
 
-    public record CancelCall(String paymentKey, String reason, Long cancelAmount) {
+    public record CancelCall(String paymentKey, String reason, Long cancelAmount, String idempotencyKey) {
     }
 
     private final List<ConfirmCall> confirmCalls = new CopyOnWriteArrayList<>();
@@ -26,6 +26,7 @@ public class FakePaymentGateway implements PaymentGateway {
     private volatile PaymentGatewayException nextConfirmFailure;
     private volatile Runnable onConfirm;
     private volatile PaymentGatewayException nextCancelFailure;
+    private volatile int cancelFailuresLeft;
 
     @Override
     public PgApproval confirm(String paymentKey, String orderId, long amount) {
@@ -44,11 +45,13 @@ public class FakePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void cancel(String paymentKey, String reason, Long cancelAmount) {
-        cancelCalls.add(new CancelCall(paymentKey, reason, cancelAmount));
+    public void cancel(String paymentKey, String reason, Long cancelAmount, String idempotencyKey) {
+        cancelCalls.add(new CancelCall(paymentKey, reason, cancelAmount, idempotencyKey));
         PaymentGatewayException failure = nextCancelFailure;
-        if (failure != null) {
-            nextCancelFailure = null;
+        if (failure != null && cancelFailuresLeft > 0) {
+            if (--cancelFailuresLeft == 0) {
+                nextCancelFailure = null;
+            }
             throw failure;
         }
     }
@@ -60,6 +63,12 @@ public class FakePaymentGateway implements PaymentGateway {
 
     /** 다음 취소 요청 한 번을 실패시킨다. */
     public void failNextCancel(PaymentGatewayException failure) {
+        failNextCancels(1, failure);
+    }
+
+    /** 다음 취소 요청 times번을 실패시킨다 (환불 재시도 테스트). */
+    public void failNextCancels(int times, PaymentGatewayException failure) {
+        this.cancelFailuresLeft = times;
         this.nextCancelFailure = failure;
     }
 

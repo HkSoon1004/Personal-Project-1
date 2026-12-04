@@ -1,8 +1,11 @@
 import type { AdminPayment } from "../api/admin";
+import { errorMessage } from "../api/client";
+import { useRetryRefund } from "../hooks/useAdmin";
 import { formatDate, formatPrice } from "../utils/course";
 import { PAYMENT_DISPLAY_LABEL, paymentDisplayStatus } from "../utils/payment";
 
 // 결제 목록 표. A-05 결제·환불 관리(detailed)와 A-01 대시보드의 "최근 결제"가 함께 쓴다.
+// detailed에서는 환불이 끝나지 않은 건의 재시도 횟수를 보여 주고, "처리 필요" 건에는 "다시 시도" 버튼을 둔다 (FR-RFD-05).
 
 const th = "px-lg py-sm font-caption text-caption text-ink-muted";
 const td = "px-lg py-md font-body text-body-sm";
@@ -56,8 +59,16 @@ export default function AdminPaymentTable({ payments, emptyMessage, detailed = f
                 <td className={`${td} text-ink tabular-nums`}>{formatPrice(p.amount)}</td>
                 {detailed && (
                   <>
-                    <td className={`px-lg py-md font-caption text-caption ${display === "REFUND_FAILED" ? "text-semantic-error" : "text-ink"}`}>
-                      {PAYMENT_DISPLAY_LABEL[display]}
+                    <td className="px-lg py-md font-caption text-caption">
+                      <div className="flex flex-col items-start gap-xxs">
+                        <span className={display === "REFUND_ACTION_NEEDED" ? "text-semantic-error" : "text-ink"}>
+                          {PAYMENT_DISPLAY_LABEL[display]}
+                        </span>
+                        {p.refund && (display === "REFUND_PENDING" || display === "REFUND_ACTION_NEEDED") && (
+                          <span className="text-ink-muted">자동 재시도 {Math.min(p.refund.retryCount, 3)}/3회</span>
+                        )}
+                        {p.refund && display === "REFUND_ACTION_NEEDED" && <RetryRefundButton refundId={p.refund.id} />}
+                      </div>
                     </td>
                     <td className={`${td} tabular-nums`}>
                       {p.refund ? (
@@ -77,5 +88,23 @@ export default function AdminPaymentTable({ payments, emptyMessage, detailed = f
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** 자동 재시도를 모두 실패한 환불을 관리자가 직접 다시 시도한다. */
+function RetryRefundButton({ refundId }: { refundId: number }) {
+  const retry = useRetryRefund();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => retry.mutate(refundId)}
+        disabled={retry.isPending}
+        className="inline-flex items-center justify-center bg-surface-1 text-ink border border-hairline font-button text-button px-sm py-xxs min-h-8 rounded-md hover:bg-surface-2 disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {retry.isPending ? "시도 중..." : "다시 시도"}
+      </button>
+      {retry.isError && <span role="alert" className="text-semantic-error">{errorMessage(retry.error)}</span>}
+    </>
   );
 }

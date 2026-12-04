@@ -140,7 +140,7 @@ export type AdminPayment = {
   /** DONE(결제 완료) / PARTIAL_CANCELED(부분 환불) / CANCELED(전액 환불) */
   status: PaymentStatus;
   approvedAt: string | null;
-  /** 마지막 환불 기록. status가 DONE인데 refund.status가 FAILED면 환불 실패 */
+  /** 마지막 환불 기록. status가 DONE인데 refund.status가 FAILED면 환불 처리 중(needsAction이면 처리 필요) */
   refund: RefundRecord | null;
 };
 
@@ -176,6 +176,11 @@ export type Dashboard = {
 export function fetchAdminPayments(cohortId?: number) {
   const query = cohortId ? `?cohortId=${cohortId}` : "";
   return apiFetch<AdminPayments>(`/api/admin/payments${query}`);
+}
+
+/** 실패한 환불을 다시 시도한다 (FR-RFD-05). 바뀐 결제 한 건을 돌려준다. */
+export function retryRefund(refundId: number) {
+  return apiFetch<AdminPayment>(`/api/admin/refunds/${refundId}/retry`, { method: "POST" });
 }
 
 export function fetchDashboard() {

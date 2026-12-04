@@ -298,6 +298,9 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   - 선점 10분이 지난 `READY` 결제를 `EXPIRED`로 바꾸고 자리를 반환한다
   - 결제 기한이 지난 `ACCEPTED` 지원서를 `EXPIRED`로 바꾼다. 기한 직전에 결제를 시작해 선점이 남아 있으면 선점이 끝날 때까지 기다린다
   - 결제 기한 24시간 전에 안내 메일을 한 번 보낸다
+  - 모집 마감 시각이 지났는데 확정 인원이 최소 인원보다 적은 기수를 폐강하고 수강 확정자를 전액 환불한다 (아래 "폐강")
+  - 실패한 환불을 다시 시도한다 (아래 "환불 재시도")
+  - 폐강된 기수의 합격자는 기한 만료·안내 메일 대상에서 빠진다
 - 서버가 잠들어 스케줄러가 못 돈 경우: 결제 준비에서 자리가 없으면 만료된 선점을 먼저 정리하고 다시 시도한다
 
 ### POST `/api/applications/{applicationId}/payments` 결제 준비 (FR-PAY-01~03)
@@ -328,6 +331,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 합격(`ACCEPTED`) 상태가 아님 | `400 INVALID_APPLICATION_STATUS` |
 | 결제 기한(`paymentDueAt`)이 지남 | `400 PAYMENT_DEADLINE_PASSED` |
 | 남은 자리 없음 (지원서는 `ACCEPTED`로 남는다) | `409 COHORT_FULL` |
+| 폐강된 기수 | `409 COHORT_CANCELED` |
 | 없는 지원서 | `404 NOT_FOUND` |
 
 ### POST `/api/payments/confirm` 결제 승인 (FR-PAY-04~07)
@@ -373,6 +377,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 이미 승인·실패·만료된 결제 (같은 `paymentKey`로 다시 온 승인 요청은 제외) | `409 PAYMENT_ALREADY_PROCESSED` |
 | 선점 10분이 지남 (자리를 반환한다) | `400 PAYMENT_RESERVATION_EXPIRED` |
 | 토스가 거절 (자리를 반환한다. `message`는 토스의 안내 문장) | `400 PAYMENT_FAILED` |
+| 결제창을 연 사이에 기수가 폐강됨 (토스를 부르지 않고 결제를 `FAILED`로 바꾸고 자리를 반환한다) | `409 COHORT_CANCELED` |
 
 ## 환불 (FR-RFD)
 
@@ -406,8 +411,10 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 ]
 ```
 
-- `refundableAmount`, `refundRule`: 지금 환불을 요청하면 돌려받는 금액과 적용 규정. 결제 완료(`DONE`)일 때만 값이 있고, `0`이면 환불할 수 없다
-- `refund`: 마지막 환불 기록 `{ amount, reason, status(REQUESTED/DONE/FAILED), requestedAt, refundedAt }`. 없으면 `null`
+- `refundableAmount`, `refundRule`: 지금 환불을 요청하면 돌려받는 금액과 적용 규정. 결제 완료(`DONE`)이고 처리 중인 환불이 없을 때만 값이 있고, `0`이면 환불할 수 없다
+- `refund`: 마지막 환불 기록 `{ id, amount, reason, status(REQUESTED/DONE/FAILED), requestedAt, refundedAt, retryCount, needsAction }`. 없으면 `null`
+  - 결제가 `DONE`인데 `refund.status`가 `FAILED`면 "환불 처리 중"이다 (서버가 자동으로 다시 시도한다)
+  - `needsAction`: 자동 재시도 3번이 모두 실패해 관리자가 처리해야 함. 회원 화면에는 그래도 "환불 처리 중"으로 보인다
 
 ### POST `/api/payments/{paymentId}/refunds` 환불 요청 (FR-RFD-01~04)
 
@@ -420,16 +427,35 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 `200 OK` → 내역과 같은 형식의 결제 한 건. 전액 환불이면 `status` `CANCELED`, 일부만 돌려주면 `PARTIAL_CANCELED`
 
 - 토스 취소 API를 부른다. 전액이면 취소 금액 없이, 일부면 `cancelAmount`를 보낸다
+- 토스에 `Idempotency-Key` 헤더(`refund-{주문 번호}-{환불 id}`)를 함께 보낸다. 같은 환불을 다시 시도할 때 같은 키를 쓰므로, 응답을 못 받은 요청이 토스에서는 처리됐더라도 두 번 환불되지 않는다
 - 성공하면 지원서는 `REFUNDED`가 되고 자리를 반환하며 환불 완료 메일을 보낸다
+- 토스 취소가 실패해도 오류로 응답하지 않는다. 환불을 `FAILED`로 기록하고 `200 OK`로 결제 한 건(`status` `DONE`, `refund.status` `FAILED`)을 준다. 서버가 자동으로 다시 시도하고(아래 "환불 재시도"), 결제·지원서는 환불이 끝날 때 바뀐다
 
 에러
 
 | 상황 | 응답 |
 | --- | --- |
 | 없는 결제 | `404 NOT_FOUND` |
+| 처리 중인 환불이 있음 (자동 재시도를 기다리는 중 포함) | `409 REFUND_IN_PROGRESS` |
 | 결제 완료(`DONE`)가 아님 (이미 환불함 등) | `409 PAYMENT_ALREADY_PROCESSED` |
 | 환불 규정상 돌려줄 금액이 없음 (교육 기간 1/2 경과 후) | `400 REFUND_NOT_ALLOWED` |
-| 토스 취소 실패 (환불은 `FAILED`로 남고 결제·지원서는 그대로라 다시 요청할 수 있다) | `400 REFUND_FAILED` |
+
+### 환불 재시도 (FR-RFD-05, 2026-12-04)
+
+- 토스 취소가 실패한 환불(`FAILED`)은 실패한 시각부터 **5분 뒤에 자동으로 다시 시도**한다 (스케줄러, 1분마다 확인). 자동 재시도는 **최대 3번**이다
+- 다시 시도할 때 환불액은 처음 요청할 때 정한 금액을 그대로 쓴다 (그사이 환불 규정 구간이 바뀌어도 같다)
+- 3번 모두 실패하면 더 자동으로 하지 않고 관리자 결제·환불 현황에 "처리 필요"(`needsAction` = `true`)로 보인다. 관리자가 "다시 시도"를 누를 수 있다
+- 처리 중인 환불이 있는 결제에는 회원이 새 환불을 요청할 수 없다 (`409 REFUND_IN_PROGRESS`)
+
+## 폐강 (FR-EXT-04, 2026-12-04)
+
+서버 스케줄러가 1분마다 확인한다. API는 없다.
+
+- 대상: 모집 마감 시각(`recruitEndAt`)이 지났고 아직 개강 전(`RECRUITING`, `CLOSED`)인 기수
+- 확정 인원 = 찬 자리(`reservedCount`) - 결제 중(`READY`)인 자리. 확정 인원이 최소 개강 인원(`minCapacity`)보다 적으면 기수를 `CANCELED`로 바꾼다
+- 수강 확정자: 결제액 **전액**을 환불한다 (환불 규정의 "폐강" 칸, 사유 "폐강"). 환불이 실패하면 위의 환불 재시도가 이어서 처리한다
+- 심사중·합격(결제 대기) 지원서: 상태를 바꾸지 않는다. 대신 기수가 폐강이면 심사(`409 COHORT_CANCELED`)·결제 준비·결제 승인이 막히고, 결제 기한 만료·안내 메일 대상에서 빠진다. 화면은 "폐강"으로 보여 준다
+- 진행 중이던 지원자(심사중·합격·수강 확정) 모두에게 폐강 안내 메일을 보낸다 (지금은 서버 로그)
 
 ## 관리자 과정·기수 (FR-ADM-01~03)
 
@@ -541,7 +567,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 ```
 
 한 단계씩 앞으로만 바꿀 수 있다: `SCHEDULED → RECRUITING → CLOSED → IN_PROGRESS → FINISHED`.
-건너뛰기·되돌리기·같은 상태, 그리고 폐강(`CANCELED`, 2차 폐강 배치가 처리)은 `400 INVALID_COHORT_STATUS`.
+건너뛰기·되돌리기·같은 상태, 그리고 폐강(`CANCELED`, 폐강 배치만 처리. 아래 "폐강")은 `400 INVALID_COHORT_STATUS`.
 `200 OK` → 바뀐 기수 (기수 목록의 한 항목과 같은 형식)
 
 ## 관리자 지원자 심사 (FR-REV-01~04)
@@ -592,6 +618,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 
 - 합격하면 `paymentDueAt` = 심사 시각 + 72시간. `reviewedAt`은 합격·불합격 모두 기록한다
 - 심사중(`SUBMITTED`)이 아니면 `400 INVALID_APPLICATION_STATUS` (이미 심사했거나 회원이 취소한 지원서)
+- 폐강된 기수의 지원서는 `409 COHORT_CANCELED`
 - 없는 지원서는 `404 NOT_FOUND`
 - 처리 후 회원에게 안내 메일을 보낸다 (FR-NTF-01). **지금은 실제로 보내지 않고 서버 로그에 내용을 남긴다** (실제 발송은 보류) (`LoggingMailer`, 받는 사람 이메일은 일부 가림). 메일이 실패해도 심사 결과는 저장된다
 
@@ -618,16 +645,24 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
       "method": "카드",
       "status": "CANCELED",
       "approvedAt": "2026-12-03T10:00:05",
-      "refund": { "amount": 4200000, "reason": "회원 요청", "status": "DONE", "requestedAt": "2026-12-03T11:00:00", "refundedAt": "2026-12-03T11:00:00" }
+      "refund": { "id": 1, "amount": 4200000, "reason": "회원 요청", "status": "DONE", "requestedAt": "2026-12-03T11:00:00", "refundedAt": "2026-12-03T11:00:00", "retryCount": 0, "needsAction": false }
     }
   ]
 }
 ```
 
 - `summary`: 목록 전체의 합계. `refundedAmount`는 환불 완료(`refund.status` = `DONE`)만 더한다
-- `refund`: 마지막 환불 기록. 결제가 `DONE`인데 `refund.status`가 `FAILED`면 화면에 "환불 실패"로 보인다
-- 화면의 상태 필터(결제 완료·부분 환불·환불 완료·환불 실패)는 받은 목록을 화면에서 거른다
+- `refund`: 마지막 환불 기록. 결제가 `DONE`인데 `refund.status`가 `FAILED`면 화면에 "환불 처리 중"(자동 재시도 대기), `needsAction`이면 "처리 필요"로 보인다
+- 화면의 상태 필터(결제 완료·부분 환불·환불 완료·환불 처리 중·처리 필요)는 받은 목록을 화면에서 거른다
 - 없는 기수는 `404 NOT_FOUND`, 관리자가 아니면 `403 FORBIDDEN`
+
+### POST `/api/admin/refunds/{refundId}/retry` 실패한 환불 다시 시도 (FR-RFD-05)
+
+본문 없음. 실패한(`FAILED`) 환불을 자동 재시도 횟수와 관계없이 바로 다시 시도한다 (같은 멱등 키).
+
+`200 OK` → 바뀐 결제 한 건 (목록의 `payments` 항목과 같은 형식). 이번에도 실패하면 `refund.status`가 `FAILED`로 남는다
+
+- 없는 환불은 `404 NOT_FOUND`, 실패한 환불이 아니면(이미 완료 등) `409 PAYMENT_ALREADY_PROCESSED`
 
 ## 관리자 대시보드 (FR-ADM-04)
 

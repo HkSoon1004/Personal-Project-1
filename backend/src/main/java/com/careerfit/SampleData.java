@@ -24,7 +24,7 @@ final class SampleData {
     }
 
     /** 시연용 데이터(DemoData)가 지원서를 넣을 기수들의 id */
-    record SampleCohorts(long backend12, long frontend9, long design7, long pm6, long next8) {
+    record SampleCohorts(long backend12, long frontend9, long design7, long pm6, long next8, long pmCourse) {
     }
 
     static SampleCohorts load(CourseRepository courseRepository, CohortRepository cohortRepository) {
@@ -155,7 +155,7 @@ final class SampleData {
                 List.of(), true)).getId();
         long next8 = cohortRepository.save(cohort(next, 8, "2026-10-15", "2026-11-15", "2026-12-01", "2027-05-21",
                 30, 4_000_000, CohortStatus.CLOSED, 30)).getId();
-        return new SampleCohorts(backend12, frontend9, design7, pm6, next8);
+        return new SampleCohorts(backend12, frontend9, design7, pm6, next8, pm);
     }
 
     /** 모집은 시작일 00:00부터 마감일 23:59:59까지. 최소 개강 인원은 정원의 1/3로 둔다. */

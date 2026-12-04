@@ -7,7 +7,13 @@ import ProfileForm from "../components/ProfileForm";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useCancelApplication, useMyApplications } from "../hooks/useApplications";
 import { useAuth } from "../hooks/useAuth";
-import { APPLICATION_STATUS_LABEL, formatRemaining, isFinished, seoulTimeToMillis } from "../utils/application";
+import {
+  applicationLabel,
+  formatRemaining,
+  isClosedByCohortCancel,
+  isFinished,
+  seoulTimeToMillis,
+} from "../utils/application";
 import { formatDate } from "../utils/course";
 
 // U-07 마이페이지. 원본 시안: docs/design/stitch/u_07_my/code.html
@@ -90,8 +96,10 @@ function ApplicationList() {
 /** 지원서 한 장. 상태에 따라 강조와 버튼이 달라진다 (시안의 네 가지 카드 모양). */
 function ApplicationCard({ application }: { application: Application }) {
   const { id, status, course, cohort, appliedAt, paymentDueAt } = application;
-  const finished = isFinished(status);
-  const accepted = status === "ACCEPTED";
+  // 폐강된 기수의 심사중·합격 지원서는 끝난 지원서로 보여 주고 취소·결제 버튼을 숨긴다.
+  const closedByCancel = isClosedByCohortCancel(application);
+  const finished = isFinished(status) || closedByCancel;
+  const accepted = status === "ACCEPTED" && !closedByCancel;
 
   const cardClass = finished
     ? "bg-surface-2 border border-hairline"
@@ -114,7 +122,7 @@ function ApplicationCard({ application }: { application: Application }) {
         </h2>
       </div>
 
-      {status === "SUBMITTED" && <CancelButton applicationId={id} />}
+      {status === "SUBMITTED" && !closedByCancel && <CancelButton applicationId={id} />}
       {accepted && (
         <Link to={`/applications/${id}/pay`} className="inline-flex items-center justify-center bg-primary text-on-primary font-button text-button px-md py-sm min-h-10 rounded-md hover:opacity-90">
           <span>결제하기</span>
@@ -129,9 +137,10 @@ function ApplicationCard({ application }: { application: Application }) {
   );
 }
 
-function StatusBadge({ application: { status } }: { application: Application }) {
-  const label = APPLICATION_STATUS_LABEL[status];
-  if (isFinished(status)) {
+function StatusBadge({ application }: { application: Application }) {
+  const { status } = application;
+  const label = applicationLabel(application);
+  if (isFinished(status) || isClosedByCohortCancel(application)) {
     return <span className="font-caption text-caption bg-surface-1 text-ink-muted px-xs py-xxs rounded-xs">{label}</span>;
   }
   const dot = status === "ACCEPTED" ? "bg-accent" : status === "CONFIRMED" || status === "COMPLETED" ? "bg-semantic-success" : null;

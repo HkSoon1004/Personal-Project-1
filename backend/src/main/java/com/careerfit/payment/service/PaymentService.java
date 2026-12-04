@@ -4,6 +4,7 @@ import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.repository.CourseRepository;
@@ -93,6 +94,9 @@ public class PaymentService {
                 throw new BusinessException(ErrorCode.PAYMENT_DEADLINE_PASSED);
             }
             Cohort cohort = cohortRepository.findById(application.getCohortId()).orElseThrow();
+            if (cohort.getStatus() == CohortStatus.CANCELED) {
+                throw new BusinessException(ErrorCode.COHORT_CANCELED);
+            }
             if (cohort.getPrice() <= 0) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "결제할 금액이 없는 기수입니다.");
             }
@@ -157,6 +161,14 @@ public class PaymentService {
             }
             if (application.getStatus() != ApplicationStatus.ACCEPTED) {
                 throw new BusinessException(ErrorCode.INVALID_APPLICATION_STATUS);
+            }
+            if (cohort.getStatus() == CohortStatus.CANCELED) {
+                // 결제창을 연 사이에 폐강됐다. PG 승인 전이므로 돈은 빠져나가지 않았다. 잡아 둔 자리를 돌려준다.
+                // 폐강 배치도 같은 지원서 잠금 안에서 지원서를 처리하므로, 잠금 안에서 확인하면 둘이 엇갈리지 않는다.
+                if (paymentRepository.updateIfStatus(payment.fail("폐강", now()), PaymentStatus.READY)) {
+                    cohortRepository.releaseSeat(cohort.getId());
+                }
+                throw new BusinessException(ErrorCode.COHORT_CANCELED);
             }
 
             PgApproval approval = approveAtGateway(payment, request.paymentKey(), cohort.getId());
@@ -240,10 +252,13 @@ public class PaymentService {
         }
     }
 
-    /** 취소 요청. 실패해도 예외를 던지지 않고, 사람이 확인할 수 있게 로그를 남긴다. */
+    /**
+     * 취소 요청. 실패해도 예외를 던지지 않고, 사람이 확인할 수 있게 로그를 남긴다.
+     * 한 번만 요청하고 다시 시도하지 않으므로 멱등 키는 보내지 않는다. (환불은 재시도하므로 멱등 키를 쓴다)
+     */
     private void cancelAtGatewayQuietly(String paymentKey, String reason) {
         try {
-            paymentGateway.cancel(paymentKey, reason, null);
+            paymentGateway.cancel(paymentKey, reason, null, null);
         } catch (PaymentGatewayException e) {
             // 승인되지 않은 결제를 취소하면 PG가 거절한다. 그 경우는 문제없다.
             log.warn("PG 취소 요청 실패 (paymentKey {}): [{}] {}", paymentKey, e.code(), e.getMessage());

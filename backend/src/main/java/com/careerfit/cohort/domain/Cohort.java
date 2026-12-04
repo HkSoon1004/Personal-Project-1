@@ -128,6 +128,31 @@ public class Cohort {
     }
 
     /**
+     * 폐강 배치가 확인할 기수인지 (FR-EXT-04): 모집 마감 시각이 지났고 아직 개강 전(모집 중·모집 마감)인 기수.
+     * 모집 중 상태로 마감 시각이 지난 기수도 포함한다 (관리자가 상태를 바꾸지 않았을 수 있다).
+     */
+    public boolean isRecruitEndedBeforeStart(LocalDateTime now) {
+        return (status == CohortStatus.RECRUITING || status == CohortStatus.CLOSED) && !now.isBefore(recruitEndAt);
+    }
+
+    /** 확정 인원이 최소 개강 인원보다 적은지 */
+    public boolean isBelowMinCapacity(int confirmedCount) {
+        return confirmedCount < minCapacity;
+    }
+
+    /**
+     * 폐강 (FR-EXT-04). 개강 전(모집 중·모집 마감)인 기수만 폐강할 수 있다.
+     * 관리자 상태 변경(changeStatus)으로는 갈 수 없고, 폐강 배치만 부른다.
+     */
+    public Cohort cancel() {
+        if (status != CohortStatus.RECRUITING && status != CohortStatus.CLOSED) {
+            throw new BusinessException(ErrorCode.INVALID_COHORT_STATUS, status + "인 기수는 폐강할 수 없습니다.");
+        }
+        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
+                capacity, minCapacity, reservedCount, price, CohortStatus.CANCELED);
+    }
+
+    /**
      * 시작 데이터용: 모집 상태와 이미 찬 자리를 정해 둔 기수를 만든다.
      * 실제 서비스에서는 상태 변경(관리자)과 정원 선점(결제)으로만 바뀐다. DB를 붙이면 지운다.
      */

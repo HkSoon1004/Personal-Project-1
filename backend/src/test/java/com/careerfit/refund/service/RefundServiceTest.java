@@ -8,6 +8,7 @@ import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
@@ -22,6 +23,7 @@ import com.careerfit.payment.domain.PaymentStatus;
 import com.careerfit.payment.gateway.PaymentGatewayException;
 import com.careerfit.payment.repository.InMemoryPaymentRepository;
 import com.careerfit.payment.service.PaymentNotifier;
+import com.careerfit.refund.domain.Refund;
 import com.careerfit.refund.domain.RefundPolicy;
 import com.careerfit.refund.domain.RefundStatus;
 import com.careerfit.refund.dto.MyPaymentResponse;
@@ -107,7 +109,7 @@ class RefundServiceTest {
         MyPaymentResponse result = refund();
 
         assertThat(gateway.cancelCalls()).containsExactly(
-                new FakePaymentGateway.CancelCall("pay-key", "회원 요청", null)); // 전액 취소는 금액을 보내지 않는다
+                new FakePaymentGateway.CancelCall("pay-key", "회원 요청", null, "refund-CF-order-1")); // 전액 취소는 금액을 보내지 않는다
         assertThat(result.status()).isEqualTo("CANCELED");
         assertThat(result.refund().amount()).isEqualTo(PRICE);
         assertThat(result.refund().status()).isEqualTo("DONE");
@@ -125,7 +127,7 @@ class RefundServiceTest {
         MyPaymentResponse result = service.refund(memberId, paymentId, new RefundRequest("개인 사정"));
 
         assertThat(gateway.cancelCalls()).containsExactly(
-                new FakePaymentGateway.CancelCall("pay-key", "개인 사정", 800_000L));
+                new FakePaymentGateway.CancelCall("pay-key", "개인 사정", 800_000L, "refund-CF-order-1"));
         assertThat(result.status()).isEqualTo("PARTIAL_CANCELED");
         assertThat(result.refund().amount()).isEqualTo(800_000L);
         assertThat(applications.findById(applicationId).orElseThrow().getStatus())
@@ -150,21 +152,151 @@ class RefundServiceTest {
         assertThat(gateway.cancelCalls()).hasSize(1);
     }
 
-    @Test
-    void PG_취소가_실패하면_환불은_FAILED로_남고_결제와_지원서는_그대로다() {
-        gateway.failNextCancel(new PaymentGatewayException("NOT_CANCELABLE_PAYMENT", "취소할 수 없는 결제입니다.", false));
+    // ---- 환불 재시도 (FR-RFD-05) ----
 
-        assertThatThrownBy(this::refund)
-                .isInstanceOf(BusinessException.class)
-                .hasMessage("취소할 수 없는 결제입니다.");
-        assertThat(refunds.findByPaymentId(paymentId).getFirst().getStatus()).isEqualTo(RefundStatus.FAILED);
-        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.DONE);
+    private static final PaymentGatewayException PG_DOWN =
+            new PaymentGatewayException("PROVIDER_ERROR", "일시적인 오류입니다.", true);
+
+    private Refund latestRefund() {
+        return refunds.findByPaymentId(paymentId).getFirst();
+    }
+
+    @Test
+    void PG_취소가_실패해도_오류가_아니라_환불_처리_중으로_응답하고_결제와_지원서는_그대로다() {
+        gateway.failNextCancel(PG_DOWN);
+
+        MyPaymentResponse result = refund();
+
+        assertThat(result.status()).isEqualTo("DONE");
+        assertThat(result.refund().status()).isEqualTo("FAILED");
+        assertThat(result.refund().needsAction()).isFalse();
+        assertThat(result.refundableAmount()).isNull(); // 처리 중이라 환불 버튼을 보여 주지 않는다
         assertThat(applications.findById(applicationId).orElseThrow().getStatus())
                 .isEqualTo(ApplicationStatus.CONFIRMED);
         assertThat(reservedCount()).isEqualTo(1);
+    }
 
-        // 다시 요청하면 환불된다
-        assertThat(refund().status()).isEqualTo("CANCELED");
+    @Test
+    void 처리_중인_환불이_있으면_회원이_다시_요청할_수_없다() {
+        gateway.failNextCancel(PG_DOWN);
+        refund();
+
+        assertError(this::refund, ErrorCode.REFUND_IN_PROGRESS);
+        assertThat(gateway.cancelCalls()).hasSize(1);
+    }
+
+    @Test
+    void 실패하고_5분이_지나야_자동으로_다시_시도하고_같은_멱등_키로_보낸다() {
+        gateway.failNextCancel(PG_DOWN);
+        refund();
+
+        clock.advance(Duration.ofMinutes(4).plusSeconds(59));
+        assertThat(service.retryFailedRefunds()).isZero();
+
+        clock.advance(Duration.ofSeconds(1)); // 정확히 5분
+        assertThat(service.retryFailedRefunds()).isEqualTo(1);
+
+        assertThat(gateway.cancelCalls()).extracting(FakePaymentGateway.CancelCall::idempotencyKey)
+                .containsExactly("refund-CF-order-1", "refund-CF-order-1");
+        assertThat(latestRefund().getStatus()).isEqualTo(RefundStatus.DONE);
+        assertThat(latestRefund().getRetryCount()).isEqualTo(1);
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.CANCELED);
+        assertThat(applications.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.REFUNDED);
+        assertThat(reservedCount()).isZero();
+        assertThat(sentSubjects).containsExactly("[커리어핏] 백엔드 부트캠프 12기 환불 완료 안내");
+    }
+
+    @Test
+    void 자동_재시도_3번이_모두_실패하면_더_시도하지_않고_관리자_처리_필요로_남는다() {
+        gateway.failNextCancels(4, PG_DOWN); // 처음 요청 + 재시도 3번
+        refund();
+
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Refund.RETRY_INTERVAL);
+            assertThat(service.retryFailedRefunds()).isEqualTo(1);
+        }
+        clock.advance(Duration.ofHours(1));
+        assertThat(service.retryFailedRefunds()).isZero();
+
+        assertThat(gateway.cancelCalls()).hasSize(4);
+        assertThat(latestRefund().getRetryCount()).isEqualTo(3);
+        assertThat(latestRefund().needsManualAction()).isTrue();
+        assertThat(service.getMyPayments(memberId).getFirst().refund().needsAction()).isTrue();
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.DONE);
+    }
+
+    @Test
+    void 관리자가_다시_시도하면_자동_재시도_횟수와_관계없이_환불한다() {
+        gateway.failNextCancels(4, PG_DOWN);
+        refund();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Refund.RETRY_INTERVAL);
+            service.retryFailedRefunds();
+        }
+
+        long refundedPaymentId = service.retryByAdmin(latestRefund().getId());
+
+        assertThat(refundedPaymentId).isEqualTo(paymentId);
+        assertThat(latestRefund().getStatus()).isEqualTo(RefundStatus.DONE);
+        assertThat(latestRefund().getRetryCount()).isEqualTo(4);
+        assertThat(applications.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.REFUNDED);
+    }
+
+    @Test
+    void 관리자는_실패한_환불만_다시_시도할_수_있다() {
+        refund(); // 성공한 환불
+
+        assertError(() -> service.retryByAdmin(latestRefund().getId()), ErrorCode.PAYMENT_ALREADY_PROCESSED);
+        assertError(() -> service.retryByAdmin(9999), ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void 다시_시도할_때는_처음_요청한_환불액을_쓴다_그사이_환불_규정_구간이_바뀌어도() {
+        clock.advance(Duration.between(NOW, START.atTime(9, 0))); // 개강일: 2/3 환불 (800,000원)
+        gateway.failNextCancel(PG_DOWN);
+        service.refund(memberId, paymentId, new RefundRequest("개인 사정"));
+
+        clock.advance(Duration.ofDays(4)); // 5일째: 1/3이 지나 지금 요청하면 1/2
+        service.retryFailedRefunds();
+
+        assertThat(gateway.cancelCalls()).extracting(FakePaymentGateway.CancelCall::cancelAmount)
+                .containsExactly(800_000L, 800_000L);
+        assertThat(latestRefund().getAmount()).isEqualTo(800_000L);
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.PARTIAL_CANCELED);
+    }
+
+    // ---- 폐강 환불 (FR-EXT-04) ----
+
+    private void cancelCohort() {
+        Cohort cohort = cohorts.findById(cohortId).orElseThrow();
+        cohorts.updateStatusIf(cohort.changeStatus(CohortStatus.RECRUITING).cancel(), CohortStatus.SCHEDULED);
+    }
+
+    @Test
+    void 폐강_환불은_개강_후라도_결제액_전액을_사유_폐강으로_돌려준다() {
+        clock.advance(Duration.between(NOW, START.plusDays(8).atTime(9, 0))); // 1/2이 지나 회원 환불은 불가한 시점
+        cancelCohort();
+
+        assertThat(service.refundForCanceledCohort(applicationId)).isTrue();
+
+        assertThat(gateway.cancelCalls()).containsExactly(
+                new FakePaymentGateway.CancelCall("pay-key", "폐강", null, "refund-CF-order-1"));
+        assertThat(latestRefund().getAmount()).isEqualTo(PRICE);
+        assertThat(payments.findById(paymentId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.CANCELED);
+        assertThat(applications.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.REFUNDED);
+    }
+
+    @Test
+    void 폐강_환불은_이미_환불했거나_처리_중이면_하지_않는다() {
+        cancelCohort();
+        gateway.failNextCancel(PG_DOWN);
+        service.refundForCanceledCohort(applicationId); // 실패 → 처리 중
+
+        assertThat(service.refundForCanceledCohort(applicationId)).isFalse();
+        assertThat(gateway.cancelCalls()).hasSize(1);
     }
 
     @Test

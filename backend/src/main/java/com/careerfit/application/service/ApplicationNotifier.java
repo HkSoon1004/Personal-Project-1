@@ -50,6 +50,19 @@ public class ApplicationNotifier {
         send(member, subject, body);
     }
 
+    /**
+     * 폐강 안내 (FR-EXT-04). 수강 확정자에게는 전액 환불 안내를, 심사중·합격자에게는 지원이 진행되지 않는다는 안내를 보낸다.
+     */
+    public void notifyCohortCanceled(Member member, Cohort cohort, Course course, boolean paid) {
+        String name = course.getTitle() + " " + cohort.getGeneration() + "기";
+        String subject = "[커리어핏] " + name + " 폐강 안내";
+        String body = member.getName() + "님, " + name + "가 최소 개강 인원에 미치지 못해 폐강되었습니다.\n"
+                + (paid ? "결제하신 금액은 전액 환불됩니다. 환불이 완료되면 따로 안내해 드립니다."
+                        : "지원하신 내용은 더 진행되지 않습니다.")
+                + "\n다음 기수 모집 때 다시 만나기를 바랍니다.";
+        send(member, subject, body);
+    }
+
     private void send(Member member, String subject, String body) {
         try {
             mailer.send(member.getEmail(), subject, body);

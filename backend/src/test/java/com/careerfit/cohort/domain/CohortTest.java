@@ -137,6 +137,54 @@ class CohortTest {
         assertInvalid(() -> cohort.changeDetails(1, RECRUIT_END, RECRUIT_START, START, END, 30, 10, 0L));
     }
 
+    // ---- 폐강 (FR-EXT-04) ----
+
+    @Test
+    void 모집_중이나_모집_마감인_기수는_마감_시각부터_폐강_확인_대상이다() {
+        Cohort recruiting = register(30, 10, 0L).withSampleState(CohortStatus.RECRUITING, 0);
+        Cohort closed = register(30, 10, 0L).withSampleState(CohortStatus.CLOSED, 0);
+
+        assertThat(recruiting.isRecruitEndedBeforeStart(RECRUIT_END.minusSeconds(1))).isFalse();
+        assertThat(recruiting.isRecruitEndedBeforeStart(RECRUIT_END)).isTrue();
+        assertThat(closed.isRecruitEndedBeforeStart(RECRUIT_END)).isTrue();
+    }
+
+    @Test
+    void 모집_전이거나_개강한_기수는_폐강_확인_대상이_아니다() {
+        for (CohortStatus status : new CohortStatus[]{CohortStatus.SCHEDULED, CohortStatus.IN_PROGRESS,
+                CohortStatus.FINISHED, CohortStatus.CANCELED}) {
+            Cohort cohort = register(30, 10, 0L).withSampleState(status, 0);
+            assertThat(cohort.isRecruitEndedBeforeStart(RECRUIT_END.plusDays(1))).as(status.name()).isFalse();
+        }
+    }
+
+    @Test
+    void 확정_인원이_최소_인원보다_적을_때만_인원_미달이다() {
+        Cohort cohort = register(30, 10, 0L);
+
+        assertThat(cohort.isBelowMinCapacity(9)).isTrue();
+        assertThat(cohort.isBelowMinCapacity(10)).isFalse();
+    }
+
+    @Test
+    void 모집_중이나_모집_마감인_기수만_폐강할_수_있다() {
+        assertThat(register(30, 10, 0L).withSampleState(CohortStatus.RECRUITING, 0).cancel().getStatus())
+                .isEqualTo(CohortStatus.CANCELED);
+        assertThat(register(30, 10, 0L).withSampleState(CohortStatus.CLOSED, 0).cancel().getStatus())
+                .isEqualTo(CohortStatus.CANCELED);
+
+        assertInvalidStatus(() -> register(30, 10, 0L).cancel()); // SCHEDULED
+        assertInvalidStatus(() -> register(30, 10, 0L).withSampleState(CohortStatus.IN_PROGRESS, 0).cancel());
+        assertInvalidStatus(() -> register(30, 10, 0L).withSampleState(CohortStatus.CANCELED, 0).cancel());
+    }
+
+    @Test
+    void 관리자_상태_변경으로는_폐강할_수_없다() {
+        Cohort recruiting = register(30, 10, 0L).withSampleState(CohortStatus.RECRUITING, 0);
+
+        assertInvalidStatus(() -> recruiting.changeStatus(CohortStatus.CANCELED));
+    }
+
     private static void assertInvalidStatus(Runnable action) {
         assertThatThrownBy(action::run)
                 .isInstanceOf(BusinessException.class)

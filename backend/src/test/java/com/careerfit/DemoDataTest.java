@@ -1,11 +1,24 @@
 package com.careerfit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.careerfit.SampleData.SampleCohorts;
 import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.InMemoryApplicationRepository;
+import com.careerfit.application.service.ApplicationNotifier;
+import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
+import com.careerfit.cohort.service.CohortCancellationService;
+import com.careerfit.global.lock.KeyedLocks;
+import com.careerfit.global.mail.LoggingMailer;
+import com.careerfit.payment.gateway.PaymentGateway;
+import com.careerfit.payment.gateway.PaymentGatewayException;
+import com.careerfit.payment.gateway.PgApproval;
+import com.careerfit.payment.service.PaymentNotifier;
+import com.careerfit.refund.domain.RefundPolicy;
+import com.careerfit.refund.service.RefundService;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.course.repository.InMemoryCourseRepository;
 import com.careerfit.global.auth.BcryptPasswordHasher;
@@ -39,19 +52,20 @@ class DemoDataTest {
     private static final BcryptPasswordHasher HASHER = new BcryptPasswordHasher(4);
 
     private final InMemoryMemberRepository members = new InMemoryMemberRepository();
+    private final InMemoryCourseRepository courses = new InMemoryCourseRepository();
     private final InMemoryCohortRepository cohorts = new InMemoryCohortRepository();
     private final InMemoryApplicationRepository applications = new InMemoryApplicationRepository();
     private final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
     private final InMemoryRefundRepository refunds = new InMemoryRefundRepository();
 
     private void load(LocalDateTime now) {
-        SampleCohorts sampleCohorts = SampleData.load(new InMemoryCourseRepository(), cohorts);
+        SampleCohorts sampleCohorts = SampleData.load(courses, cohorts);
         DemoData.load(sampleCohorts, members, applications, payments, refunds, cohorts, HASHER,
                 Clock.fixed(now.atZone(SEOUL).toInstant(), SEOUL));
     }
 
     @Test
-    void 공개_데모_계정은_합격_심사중_불합격_지원서를_하나씩_갖고_합격한_지원서는_결제_기한이_70시간쯤_남는다() {
+    void 공개_데모_계정은_합격_심사중_불합격_수강확정_지원서를_갖고_합격한_지원서는_결제_기한이_70시간쯤_남는다() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 4, 10, 0);
         load(now);
 
@@ -60,7 +74,7 @@ class DemoDataTest {
         List<CohortApplication> demoApplications = applications.findByMemberId(demo.getId());
         assertThat(demoApplications).extracting(CohortApplication::getStatus)
                 .containsExactlyInAnyOrder(ApplicationStatus.ACCEPTED, ApplicationStatus.SUBMITTED,
-                        ApplicationStatus.REJECTED);
+                        ApplicationStatus.REJECTED, ApplicationStatus.CONFIRMED); // 수강 확정은 곧 폐강될 PM 5기
         CohortApplication accepted = demoApplications.stream()
                 .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED).findFirst().orElseThrow();
         assertThat(accepted.getPaymentDueAt()).isEqualTo(now.plusHours(70));
@@ -78,7 +92,7 @@ class DemoDataTest {
     void 수강_확정과_환불_지원서는_기수_가격과_같은_결제를_갖고_환불은_완료_상태다() {
         load(LocalDateTime.of(2026, 12, 4, 10, 0));
 
-        assertThat(applications.countByStatus(ApplicationStatus.CONFIRMED)).isEqualTo(4);
+        assertThat(applications.countByStatus(ApplicationStatus.CONFIRMED)).isEqualTo(7);
         assertThat(applications.countByStatus(ApplicationStatus.REFUNDED)).isEqualTo(2);
         for (long memberId = 1; memberId <= 7; memberId++) {
             for (CohortApplication application : applications.findByMemberId(memberId)) {
@@ -103,6 +117,62 @@ class DemoDataTest {
         }
     }
 
+    private RefundService refundService(PaymentGateway gateway) {
+        return new RefundService(payments, refunds, applications, cohorts, courses, members, gateway,
+                new PaymentNotifier(new LoggingMailer()), new RefundPolicy(), new KeyedLocks(),
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+    }
+
+    /** 토스에 보내면 항상 실패하는 PG. 데모 결제가 토스까지 가지 않는지 확인한다. */
+    private static final PaymentGateway ALWAYS_FAILING = new PaymentGateway() {
+        @Override
+        public PgApproval confirm(String paymentKey, String orderId, long amount) {
+            throw new PaymentGatewayException("NOT_FOUND_PAYMENT", "존재하지 않는 결제입니다.", false);
+        }
+
+        @Override
+        public void cancel(String paymentKey, String reason, Long cancelAmount, String idempotencyKey) {
+            throw new PaymentGatewayException("NOT_FOUND_PAYMENT", "존재하지 않는 결제입니다.", false);
+        }
+    };
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
+
+    @Test
+    void 서버가_뜬_뒤_폐강_배치가_PM_5기를_폐강하고_데모_결제는_토스를_부르지_않고_전액_환불한다() {
+        load(NOW);
+        RefundService refundService = refundService(new DemoPaymentGateway(ALWAYS_FAILING));
+        CohortCancellationService batch = new CohortCancellationService(cohorts, courses, applications, payments,
+                members, refundService, new ApplicationNotifier(new LoggingMailer()),
+                Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+
+        assertThat(batch.cancelUnderfilledCohorts()).isEqualTo(1);
+
+        Cohort pm5 = cohorts.search(null, CohortStatus.CANCELED).getFirst();
+        assertThat(pm5.getGeneration()).isEqualTo(5);
+        assertThat(pm5.getReservedCount()).isZero();
+        assertThat(applications.findByCohortId(pm5.getId())).hasSize(3)
+                .allSatisfy(a -> assertThat(a.getStatus()).isEqualTo(ApplicationStatus.REFUNDED));
+        assertThat(refunds.findByStatus(RefundStatus.FAILED)).hasSize(1); // 원래 있던 "처리 필요" 한 건만
+    }
+
+    @Test
+    void 자동_재시도를_모두_실패한_환불이_한_건_있고_관리자가_다시_시도하면_데모_결제라_성공한다() {
+        load(NOW);
+        Refund failed = refunds.findByStatus(RefundStatus.FAILED).getFirst();
+        assertThat(failed.needsManualAction()).isTrue();
+
+        refundService(new DemoPaymentGateway(ALWAYS_FAILING)).retryByAdmin(failed.getId());
+
+        assertThat(refunds.findById(failed.getId()).orElseThrow().getStatus()).isEqualTo(RefundStatus.DONE);
+    }
+
+    @Test
+    void 데모가_아닌_결제는_실제_PG로_넘긴다() {
+        assertThatThrownBy(() -> new DemoPaymentGateway(ALWAYS_FAILING).cancel("tgen_real", "환불", null, "k"))
+                .isInstanceOf(PaymentGatewayException.class);
+    }
+
     @Test
     void 개강_전_환불은_전액이고_개강_후_환불은_일부만_돌려준다() {
         load(LocalDateTime.of(2026, 12, 4, 10, 0));
@@ -118,7 +188,7 @@ class DemoDataTest {
         // Next.js 8기(2026-12-01 개강)는 환불 요청일(3월 31일)에 절반 넘게 지나 환불 대상이 아니다.
         // 백엔드 12기(2027-01-04 개강)는 아직 절반이 안 지나 일부 환불된다.
         assertThat(applications.countByStatus(ApplicationStatus.REFUNDED)).isEqualTo(1);
-        assertThat(applications.countByStatus(ApplicationStatus.CONFIRMED)).isEqualTo(5);
+        assertThat(applications.countByStatus(ApplicationStatus.CONFIRMED)).isEqualTo(8);
     }
 
     @Test
@@ -140,7 +210,7 @@ class DemoDataTest {
 
             assertThat(mine.statusCode()).isEqualTo(200);
             JsonNode body = new ObjectMapper().readTree(mine.body());
-            assertThat(body.isArray() ? body.size() : body.path("applications").size()).isEqualTo(3);
+            assertThat(body.isArray() ? body.size() : body.path("applications").size()).isEqualTo(4);
         } finally {
             server.stop();
         }

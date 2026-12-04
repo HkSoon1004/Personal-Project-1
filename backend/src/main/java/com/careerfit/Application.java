@@ -32,6 +32,7 @@ import com.careerfit.cohort.controller.AdminCohortController;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.cohort.service.AdminCohortService;
+import com.careerfit.cohort.service.CohortCancellationService;
 import com.careerfit.course.controller.AdminCourseController;
 import com.careerfit.course.controller.CourseController;
 import com.careerfit.course.repository.CourseRepository;
@@ -94,6 +95,10 @@ public final class Application {
     public static ApiServer start(AppConfig config, Clock clock, PasswordHasher passwordHasher,
                                   PaymentGateway paymentGateway) throws IOException {
         ObjectMapper objectMapper = ObjectMappers.create();
+        if (config.demoData()) {
+            // 데모 결제(가짜 결제 키)는 토스를 부르지 않고 환불되게 한다.
+            paymentGateway = new DemoPaymentGateway(paymentGateway);
+        }
 
         // 저장소: DB를 붙이면 JDBC 구현으로 바꾼다.
         MemberRepository memberRepository = new InMemoryMemberRepository();
@@ -133,6 +138,9 @@ public final class Application {
                 applicationRepository, refundRepository, adminPaymentService, clock);
         PaymentDeadlineService paymentDeadlineService = new PaymentDeadlineService(applicationRepository,
                 paymentRepository, cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
+        CohortCancellationService cohortCancellationService = new CohortCancellationService(cohortRepository,
+                courseRepository, applicationRepository, paymentRepository, memberRepository, refundService,
+                applicationNotifier, clock);
         createAdmin(config, memberService);
         if (config.demoData()) {
             DemoData.load(sampleCohorts, memberRepository, applicationRepository, paymentRepository,
@@ -153,12 +161,13 @@ public final class Application {
         new AdminApplicationController(adminApplicationService).registerRoutes(router);
         new PaymentController(paymentService).registerRoutes(router);
         new RefundController(refundService).registerRoutes(router);
-        new AdminPaymentController(adminPaymentService).registerRoutes(router);
+        new AdminPaymentController(adminPaymentService, refundService).registerRoutes(router);
         new DashboardController(dashboardService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);
-        schedulePaymentDeadlines(server, paymentService, paymentDeadlineService);
+        schedulePaymentDeadlines(server, paymentService, paymentDeadlineService, cohortCancellationService,
+                refundService);
         server.start();
         return server;
     }
@@ -184,22 +193,28 @@ public final class Application {
     }
 
     /**
-     * 결제 시간 관리를 1분마다 한다 (FR-PAY-08, 09, FR-NTF-01).
+     * 결제 시간 관리를 1분마다 한다 (FR-PAY-08, 09, FR-NTF-01, FR-EXT-04, FR-RFD-05).
      * ① 선점 10분이 지난 결제의 자리 반환 ② 결제 기한이 지난 합격 지원서 만료 ③ 기한 24시간 전 안내 메일
+     * ④ 모집 마감 후 인원이 모자란 기수 폐강·전액 환불 ⑤ 실패한 환불 다시 시도 (실패 후 5분, 최대 3번)
      * 서버가 잠들었다 깨어나면(Render 무료 요금제) 시작 5초 뒤 첫 실행에서 밀린 일을 한꺼번에 처리한다.
      * 결제 준비 요청도 자리가 없으면 만료된 선점을 먼저 정리하므로 스케줄러를 기다리지 않는다.
      */
     private static void schedulePaymentDeadlines(ApiServer server, PaymentService paymentService,
-                                                 PaymentDeadlineService paymentDeadlineService) {
+                                                 PaymentDeadlineService paymentDeadlineService,
+                                                 CohortCancellationService cohortCancellationService,
+                                                 RefundService refundService) {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleWithFixedDelay(() -> {
             try {
                 int reservations = paymentService.expireReservations();
                 int applications = paymentDeadlineService.expireOverdueApplications();
                 int reminders = paymentDeadlineService.sendPaymentReminders();
-                if (reservations + applications + reminders > 0) {
-                    log.info("결제 시간 관리: 선점 만료 {}건, 지원서 기한 만료 {}건, 기한 안내 메일 {}건",
-                            reservations, applications, reminders);
+                // 선점 만료를 먼저 정리한 뒤에 폐강을 판단한다 (만료된 선점이 확정 인원 계산에 끼지 않게).
+                int canceledCohorts = cohortCancellationService.cancelUnderfilledCohorts();
+                int retriedRefunds = refundService.retryFailedRefunds();
+                if (reservations + applications + reminders + canceledCohorts + retriedRefunds > 0) {
+                    log.info("결제 시간 관리: 선점 만료 {}건, 지원서 기한 만료 {}건, 기한 안내 메일 {}건, 폐강 {}건, 환불 재시도 {}건",
+                            reservations, applications, reminders, canceledCohorts, retriedRefunds);
                 }
             } catch (Exception e) {
                 // 예외가 밖으로 나가면 이후 실행이 모두 멈추므로 여기서 잡는다.

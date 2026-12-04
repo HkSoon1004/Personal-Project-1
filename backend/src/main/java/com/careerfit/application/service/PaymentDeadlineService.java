@@ -4,6 +4,7 @@ import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.repository.CourseRepository;
@@ -60,7 +61,7 @@ public class PaymentDeadlineService {
         LocalDateTime now = now();
         int expired = 0;
         for (CohortApplication application : applicationRepository.findAcceptedDueBefore(now)) {
-            if (hasActiveReservation(application.getId(), now)) {
+            if (hasActiveReservation(application.getId(), now) || isCohortCanceled(application)) {
                 continue;
             }
             if (applicationRepository.updateIfStatus(application.expire(now), ApplicationStatus.ACCEPTED)) {
@@ -82,7 +83,7 @@ public class PaymentDeadlineService {
         int sent = 0;
         LocalDateTime dueBefore = now.plus(CohortApplication.PAYMENT_REMINDER_BEFORE);
         for (CohortApplication application : applicationRepository.findAcceptedDueBefore(dueBefore)) {
-            if (!application.needsPaymentReminder(now)) {
+            if (!application.needsPaymentReminder(now) || isCohortCanceled(application)) {
                 continue;
             }
             CohortApplication marked = application.markPaymentReminderSent(now);
@@ -96,6 +97,13 @@ public class PaymentDeadlineService {
             sent++;
         }
         return sent;
+    }
+
+    /** 폐강된 기수의 합격자는 결제할 수 없으므로 기한 만료·안내 메일을 하지 않는다 (폐강 안내 메일을 이미 받았다) */
+    private boolean isCohortCanceled(CohortApplication application) {
+        return cohortRepository.findById(application.getCohortId())
+                .map(cohort -> cohort.getStatus() == CohortStatus.CANCELED)
+                .orElse(false);
     }
 
     /** 선점 시간이 남은 결제(READY)가 있는지 = 회원이 지금 결제 중인지 */

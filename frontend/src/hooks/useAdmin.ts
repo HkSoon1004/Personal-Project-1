@@ -9,6 +9,7 @@ import {
   fetchAdminPayments,
   fetchDashboard,
   fetchCohortApplications,
+  retryRefund,
   reviewApplication,
   updateCohort,
   updateCourse,
@@ -103,6 +104,15 @@ export function useAdminPayments(cohortId?: number) {
     queryKey: ["admin", "payments", cohortId ?? "ALL"],
     queryFn: () => fetchAdminPayments(cohortId),
     staleTime: 0,
+  });
+}
+
+/** 실패한 환불 다시 시도. 성공하면 결제·환불 현황과 대시보드를 다시 받는다. */
+export function useRetryRefund() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (refundId: number) => retryRefund(refundId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
 }
 

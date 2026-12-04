@@ -6,6 +6,7 @@ import com.careerfit.application.dto.AdminApplicationResponse;
 import com.careerfit.application.dto.CohortApplicationsResponse;
 import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.dto.AdminCohortResponse;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.course.domain.Course;
@@ -75,6 +76,9 @@ public class AdminApplicationService {
     public AdminApplicationResponse review(long applicationId, ApplicationStatus result) {
         CohortApplication application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "지원서를 찾을 수 없습니다."));
+        if (findCohort(application.getCohortId()).getStatus() == CohortStatus.CANCELED) {
+            throw new BusinessException(ErrorCode.COHORT_CANCELED, "폐강된 기수의 지원서는 심사할 수 없습니다.");
+        }
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
         CohortApplication reviewed = switch (result) {
             case ACCEPTED -> application.accept(now);

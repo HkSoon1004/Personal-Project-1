@@ -8,6 +8,7 @@ import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
@@ -95,6 +96,39 @@ class PaymentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).errorCode())
                 .isEqualTo(expected);
+    }
+
+    private void cancelCohort(long cohortId) {
+        Cohort cohort = cohorts.findById(cohortId).orElseThrow();
+        cohorts.updateStatusIf(cohort.changeStatus(CohortStatus.RECRUITING).cancel(), CohortStatus.SCHEDULED);
+    }
+
+    // ---- 폐강된 기수 (FR-EXT-04) ----
+
+    @Test
+    void 폐강된_기수는_결제를_준비할_수_없다() {
+        long cohortId = cohort(30);
+        long applicationId = acceptedApplication(MEMBER, cohortId);
+        cancelCohort(cohortId);
+
+        assertError(() -> service.prepare(MEMBER, applicationId), ErrorCode.COHORT_CANCELED);
+        assertThat(reservedCount(cohortId)).isZero();
+    }
+
+    @Test
+    void 결제창을_연_사이에_폐강되면_PG를_부르지_않고_결제를_실패로_돌리고_자리를_반환한다() {
+        long cohortId = cohort(30);
+        long applicationId = acceptedApplication(MEMBER, cohortId);
+        PaymentReadyResponse ready = service.prepare(MEMBER, applicationId);
+        cancelCohort(cohortId);
+
+        assertError(() -> confirm(ready, "pay-key"), ErrorCode.COHORT_CANCELED);
+
+        assertThat(gateway.confirmCalls()).isEmpty();
+        assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(reservedCount(cohortId)).isZero();
+        assertThat(applications.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.ACCEPTED);
     }
 
     // ---- 결제 준비 ----
@@ -355,7 +389,7 @@ class PaymentServiceTest {
         assertError(() -> confirm(ready, "pay-key"), ErrorCode.PAYMENT_FAILED);
 
         assertThat(gateway.cancelCalls()).containsExactly(
-                new FakePaymentGateway.CancelCall("pay-key", "결제 처리 중 서버 오류", null));
+                new FakePaymentGateway.CancelCall("pay-key", "결제 처리 중 서버 오류", null, null));
         assertThat(payments.findByOrderId(ready.orderId()).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.CANCELED); // PG에서 승인됐다가 취소됐다
         assertThat(applications.findById(applicationId).orElseThrow().getStatus())

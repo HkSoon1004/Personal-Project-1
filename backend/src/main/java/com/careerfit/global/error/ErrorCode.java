@@ -16,6 +16,7 @@ public enum ErrorCode {
     DUPLICATE_COHORT_GENERATION(409, "이 과정에 이미 같은 기수 번호가 있습니다."),
     INVALID_COHORT_STATUS(400, "바꿀 수 없는 기수 상태입니다."),
     COHORT_NOT_RECRUITING(400, "모집 중인 기수가 아닙니다."),
+    COHORT_CANCELED(409, "폐강된 기수입니다."),
     DUPLICATE_APPLICATION(409, "이미 지원한 기수입니다."),
     INVALID_APPLICATION_STATUS(400, "지금 상태에서는 할 수 없는 요청입니다."),
     PAYMENT_DEADLINE_PASSED(400, "결제 기한이 지났습니다."),
@@ -25,7 +26,7 @@ public enum ErrorCode {
     PAYMENT_RESERVATION_EXPIRED(400, "결제 시간(10분)이 지나 자리가 풀렸습니다. 다시 결제해 주세요."),
     PAYMENT_FAILED(400, "결제를 완료하지 못했습니다."),
     REFUND_NOT_ALLOWED(400, "환불할 수 있는 기간이 지났습니다."),
-    REFUND_FAILED(400, "환불을 처리하지 못했습니다."),
+    REFUND_IN_PROGRESS(409, "이미 처리 중인 환불이 있습니다."),
     INTERNAL_ERROR(500, "서버 내부 오류가 발생했습니다.");
 
     private final int status;

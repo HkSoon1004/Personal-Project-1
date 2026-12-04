@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from "../components/QueryState";
 import { useMyApplications } from "../hooks/useApplications";
 import { useAuth } from "../hooks/useAuth";
 import { useCourse } from "../hooks/useCourses";
-import { APPLICATION_STATUS_LABEL } from "../utils/application";
+import { applicationLabel, isClosedByCohortCancel } from "../utils/application";
 import {
   CATEGORY_LABEL,
   COHORT_STATUS_LABEL,
@@ -271,7 +271,11 @@ function CohortPanel({ cohorts, cohort, myApplication, onSelect }: CohortPanelPr
           disabled
           className="w-full inline-flex items-center justify-center bg-surface-2 text-ink-muted font-button text-button px-md py-sm min-h-10 rounded-md cursor-not-allowed"
         >
-          {cohort.status === "SCHEDULED" ? `${formatDate(cohort.recruitStartAt)} 모집 시작` : "모집이 마감되었습니다"}
+          {cohort.status === "SCHEDULED"
+            ? `${formatDate(cohort.recruitStartAt)} 모집 시작`
+            : cohort.status === "CANCELED"
+              ? "최소 개강 인원에 미치지 못해 폐강되었습니다"
+              : "모집이 마감되었습니다"}
         </button>
       )}
       <Link to="/naeil-card" className="inline-flex items-center justify-center gap-xxs font-caption text-caption text-ink-muted hover:text-ink">
@@ -294,8 +298,10 @@ const SECONDARY_BUTTON =
  */
 function MyApplicationAction({ application }: { application: Application }) {
   const { id, status } = application;
-  const message =
-    status === "CONFIRMED"
+  const closedByCancel = isClosedByCohortCancel(application);
+  const message = closedByCancel
+    ? "최소 개강 인원에 미치지 못해 폐강된 기수예요."
+    : status === "CONFIRMED"
       ? "수강이 확정된 기수예요."
       : status === "ACCEPTED"
         ? "합격했어요. 결제 기한 안에 결제하면 수강이 확정돼요."
@@ -306,10 +312,10 @@ function MyApplicationAction({ application }: { application: Application }) {
   return (
     <div className="flex flex-col gap-sm">
       <div className="flex flex-col gap-xxs bg-canvas border border-hairline-soft rounded-md p-sm">
-        <span className="font-caption text-caption text-ink-muted">내 지원 상태 · {APPLICATION_STATUS_LABEL[status]}</span>
+        <span className="font-caption text-caption text-ink-muted">내 지원 상태 · {applicationLabel(application)}</span>
         <p className="font-body text-body-sm text-ink">{message}</p>
       </div>
-      {status === "ACCEPTED" ? (
+      {status === "ACCEPTED" && !closedByCancel ? (
         <Link to={`/applications/${id}/pay`} className={PRIMARY_BUTTON}>
           <span>결제하기</span>
         </Link>

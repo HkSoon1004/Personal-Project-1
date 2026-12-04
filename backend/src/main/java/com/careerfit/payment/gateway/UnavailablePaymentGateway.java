@@ -14,7 +14,7 @@ public class UnavailablePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void cancel(String paymentKey, String reason, Long cancelAmount) {
+    public void cancel(String paymentKey, String reason, Long cancelAmount, String idempotencyKey) {
         throw new PaymentGatewayException("NOT_CONFIGURED", MESSAGE, false);
     }
 }

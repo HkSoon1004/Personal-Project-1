@@ -3,7 +3,7 @@ import { errorMessage } from "../api/client";
 import type { MyPayment } from "../api/payments";
 import { useMyPayments, useRefund } from "../hooks/usePayments";
 import { formatDateTime, formatPrice } from "../utils/course";
-import { PAYMENT_DISPLAY_LABEL, paymentDisplayStatus } from "../utils/payment";
+import { memberPaymentLabel, paymentDisplayStatus } from "../utils/payment";
 import { ErrorState, LoadingState } from "./QueryState";
 
 // U-07 마이페이지의 결제·환불 내역 (FR-APP-04, FR-RFD-01). 결제 완료 건에는 환불 요청 버튼이 있다.
@@ -40,7 +40,7 @@ function PaymentCard({ payment }: { payment: MyPayment }) {
       <div className="flex flex-wrap items-center justify-between gap-xs">
         <h3 className={`font-card text-card-title ${refunded ? "text-ink-muted" : "text-ink"}`}>{orderName}</h3>
         <span className="font-caption text-caption bg-surface-2 text-ink px-xs py-xxs rounded-xs">
-          {PAYMENT_DISPLAY_LABEL[paymentDisplayStatus(status, refund)]}
+          {memberPaymentLabel(paymentDisplayStatus(status, refund))}
         </span>
       </div>
 
@@ -52,6 +52,7 @@ function PaymentCard({ payment }: { payment: MyPayment }) {
         {refund?.status === "DONE" && (
           <>
             <Row label="환불 금액" value={formatPrice(refund.amount)} />
+            <Row label="환불 사유" value={refund.reason} />
             {refund.refundedAt && <Row label="환불 일시" value={formatDateTime(refund.refundedAt)} />}
           </>
         )}
@@ -78,11 +79,26 @@ function RefundArea({ payment }: { payment: MyPayment }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const refundable = (refundableAmount ?? 0) > 0;
+  // 환불을 요청했는데 결제사 오류로 아직 끝나지 않음: 서버가 자동으로 다시 시도한다 (FR-RFD-05)
+  const inProgress = refund?.status === "FAILED" || refund?.status === "REQUESTED";
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     refundMutation.mutate({ paymentId, reason: reason.trim() });
   };
+
+  if (inProgress && refund) {
+    return (
+      <div className="flex flex-col gap-xxs pt-md border-t border-hairline-soft">
+        <span className="font-body text-body-sm text-ink">
+          <strong className="font-button tabular-nums">{formatPrice(refund.amount)}</strong> 환불을 처리하고 있어요.
+        </span>
+        <span className="font-caption text-caption text-ink-muted">
+          결제사 사정으로 처리가 늦어지고 있어 자동으로 다시 시도하고 있어요. 따로 요청하지 않아도 돼요.
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-sm pt-md border-t border-hairline-soft">
@@ -107,10 +123,6 @@ function RefundArea({ payment }: { payment: MyPayment }) {
           </button>
         )}
       </div>
-
-      {refund?.status === "FAILED" && !open && (
-        <p className="font-caption text-caption text-semantic-error">지난 환불 요청이 처리되지 않았어요. 다시 요청해 주세요.</p>
-      )}
 
       {open && (
         <form onSubmit={handleSubmit} className="flex flex-col gap-sm bg-canvas border border-hairline-soft rounded-md p-md">

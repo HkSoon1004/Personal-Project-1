@@ -7,6 +7,7 @@ import com.careerfit.application.domain.ApplicationStatus;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
@@ -45,12 +46,13 @@ class PaymentDeadlineServiceTest {
     private final List<SentMail> sentMails = new ArrayList<>();
     private PaymentDeadlineService service;
     private long applicationId;
+    private long cohortId;
 
     @BeforeEach
     void setUp() {
         long courseId = courses.save(Course.register("백엔드 부트캠프", CourseCategory.BACKEND, "요약", "리드", "설명",
                 List.of(), List.of(), List.of(), "대상", List.of(), true)).getId();
-        long cohortId = cohorts.save(Cohort.register(courseId, 12, LocalDateTime.of(2026, 12, 1, 0, 0),
+        cohortId = cohorts.save(Cohort.register(courseId, 12, LocalDateTime.of(2026, 12, 1, 0, 0),
                 LocalDateTime.of(2026, 12, 31, 23, 59), LocalDate.of(2027, 1, 4), LocalDate.of(2027, 6, 25),
                 30, 1, 1_000_000L)).getId();
         long memberId = members.save(Member.signUp("user01", "user01@example.com", "hash", "김서연",
@@ -70,6 +72,20 @@ class PaymentDeadlineServiceTest {
     }
 
     // ---- 기한 만료 ----
+
+    @Test
+    void 폐강된_기수의_합격자는_기한이_지나도_만료하지_않고_안내_메일도_보내지_않는다() {
+        Cohort cohort = cohorts.findById(cohortId).orElseThrow();
+        cohorts.updateStatusIf(cohort.changeStatus(CohortStatus.RECRUITING).cancel(), CohortStatus.SCHEDULED);
+
+        clock.advance(Duration.ofHours(50)); // 기한 22시간 전: 원래는 안내 메일을 보낼 때
+        assertThat(service.sendPaymentReminders()).isZero();
+        clock.advance(Duration.ofHours(30)); // 기한이 지남
+        assertThat(service.expireOverdueApplications()).isZero();
+
+        assertThat(status()).isEqualTo(ApplicationStatus.ACCEPTED);
+        assertThat(sentMails).isEmpty();
+    }
 
     @Test
     void 결제_기한_전에는_만료하지_않고_기한_정각에_만료한다() {

@@ -147,7 +147,7 @@ erDiagram
 | start_date | DATE | N | 개강일 |
 | end_date | DATE | N | 종강일 |
 | capacity | INT | N | 정원 |
-| min_capacity | INT | N | 최소 개강 인원 (2차 폐강 판단에 사용) |
+| min_capacity | INT | N | 최소 개강 인원. 모집 마감 후 확정 인원이 이보다 적으면 폐강 배치가 `CANCELED`로 바꾼다 (FR-EXT-04) |
 | reserved_count | INT | N | 기본 `0`. 선점 중 + 결제 완료된 자리 수 (`db-design.md` 8장 참고) |
 | price | BIGINT | N | 가격 (원) |
 | status | VARCHAR(30) | N | 기본 `SCHEDULED`. `SCHEDULED` / `RECRUITING` / `CLOSED` / `IN_PROGRESS` / `FINISHED` / `CANCELED` |
@@ -211,7 +211,7 @@ erDiagram
 | amount | BIGINT | N | `RefundPolicy`가 계산한 환불액 |
 | reason | VARCHAR(255) | N | 환불 사유 |
 | status | VARCHAR(30) | N | 기본 `REQUESTED`. `REQUESTED` / `DONE` / `FAILED` |
-| retry_count | INT | N | 기본 `0`. 재시도 횟수 (2차에서 사용) |
+| retry_count | INT | N | 기본 `0`. 다시 시도한 횟수 (FR-RFD-05). `FAILED`이고 3 미만이면 `updated_at` + 5분 뒤 자동으로 다시 시도하고, 3이면 관리자 "처리 필요" |
 | refunded_at | DATETIME | Y | 환불 완료 시각 |
 
 - 환불 요청 시각은 `created_at`을 쓴다. (요구사항 초안의 `requested_at`)

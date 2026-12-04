@@ -11,7 +11,13 @@ import AdminPaymentTable from "../../components/AdminPaymentTable";
 // - 기수 필터는 서버(?cohortId=)로, 상태 필터는 받은 목록을 화면에서 거른다. 둘 다 주소에 남겨 새로고침해도 유지된다.
 // - 시안의 기간 입력은 만들지 않았다. 1차에는 결제 건수가 적어 기수·상태 필터로 충분하다.
 
-const STATUS_OPTIONS: PaymentDisplayStatus[] = ["DONE", "PARTIAL_CANCELED", "CANCELED", "REFUND_FAILED"];
+const STATUS_OPTIONS: PaymentDisplayStatus[] = [
+  "DONE",
+  "PARTIAL_CANCELED",
+  "CANCELED",
+  "REFUND_PENDING",
+  "REFUND_ACTION_NEEDED",
+];
 
 const isDisplayStatus = (value: string | null): value is PaymentDisplayStatus =>
   STATUS_OPTIONS.some((status) => status === value);

@@ -56,11 +56,17 @@ export function confirmPayment(input: PaymentConfirmInput) {
 export type RefundStatus = "REQUESTED" | "DONE" | "FAILED";
 
 export type RefundRecord = {
+  /** 환불 id (관리자 "다시 시도"에 쓴다) */
+  id: number;
   amount: number;
   reason: string;
   status: RefundStatus;
   requestedAt: string;
   refundedAt: string | null;
+  /** 다시 시도한 횟수 (자동은 최대 3번) */
+  retryCount: number;
+  /** 자동 재시도를 모두 실패해 관리자가 처리해야 하는지 */
+  needsAction: boolean;
 };
 
 /** 마이페이지 결제·환불 내역의 결제 한 건 */
@@ -74,7 +80,7 @@ export type MyPayment = {
   /** DONE(결제 완료) / PARTIAL_CANCELED(부분 환불) / CANCELED(전액 환불) */
   status: PaymentStatus;
   approvedAt: string | null;
-  /** 지금 환불하면 돌려받는 금액. 결제 완료(DONE)일 때만 값이 있고, 0이면 환불할 수 없다 */
+  /** 지금 환불하면 돌려받는 금액. 결제 완료(DONE)이고 처리 중인 환불이 없을 때만 값이 있고, 0이면 환불할 수 없다 */
   refundableAmount: number | null;
   /** 적용되는 환불 규정 (예: "개강 전 · 결제액 전액 환불"). DONE일 때만 */
   refundRule: string | null;

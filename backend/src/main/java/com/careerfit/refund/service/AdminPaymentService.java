@@ -58,6 +58,13 @@ public class AdminPaymentService {
         return AdminPaymentsResponse.of(findPayments(cohortId));
     }
 
+    /** 결제 한 건 (관리자가 환불을 다시 시도한 뒤 화면에 돌려준다). 없으면 404 NOT_FOUND */
+    public AdminPaymentResponse getPayment(long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "결제 정보를 찾을 수 없습니다."));
+        return toResponse(payment, applicationRepository.findById(payment.getApplicationId()).orElseThrow());
+    }
+
     /** 최근 결제 limit건 (대시보드) */
     public List<AdminPaymentResponse> getRecentPayments(int limit) {
         return findPayments(null).stream().limit(limit).toList();

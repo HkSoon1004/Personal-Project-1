@@ -29,6 +29,7 @@ class TossPaymentGatewayTest {
     private HttpServer fakeToss;
     private final AtomicReference<String> receivedPath = new AtomicReference<>();
     private final AtomicReference<String> receivedAuthorization = new AtomicReference<>();
+    private final AtomicReference<String> receivedIdempotencyKey = new AtomicReference<>();
     private final AtomicReference<JsonNode> receivedBody = new AtomicReference<>();
     private volatile int responseStatus = 200;
     private volatile String responseBody = "{}";
@@ -41,6 +42,7 @@ class TossPaymentGatewayTest {
         fakeToss.createContext("/", exchange -> {
             receivedPath.set(exchange.getRequestURI().getPath());
             receivedAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            receivedIdempotencyKey.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
             receivedBody.set(JSON.readTree(exchange.getRequestBody()));
             byte[] bytes = responseBody.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(responseStatus, bytes.length);
@@ -104,12 +106,21 @@ class TossPaymentGatewayTest {
 
     @Test
     void 부분_취소는_취소_금액을_보내고_전액_취소는_보내지_않는다() {
-        gateway.cancel("pay-key", "환불 요청", 300_000L);
+        gateway.cancel("pay-key", "환불 요청", 300_000L, null);
         assertThat(receivedPath.get()).isEqualTo("/v1/payments/pay-key/cancel");
         assertThat(receivedBody.get().get("cancelReason").asText()).isEqualTo("환불 요청");
         assertThat(receivedBody.get().get("cancelAmount").asLong()).isEqualTo(300_000L);
 
-        gateway.cancel("pay-key", "결제 처리 중 서버 오류", null);
+        gateway.cancel("pay-key", "결제 처리 중 서버 오류", null, null);
         assertThat(receivedBody.get().has("cancelAmount")).isFalse();
+    }
+
+    @Test
+    void 멱등_키가_있으면_Idempotency_Key_헤더로_보내고_없으면_보내지_않는다() {
+        gateway.cancel("pay-key", "환불 요청", null, "refund-CF-1-7");
+        assertThat(receivedIdempotencyKey.get()).isEqualTo("refund-CF-1-7");
+
+        gateway.cancel("pay-key", "결제 처리 중 서버 오류", null, null);
+        assertThat(receivedIdempotencyKey.get()).isNull();
     }
 }

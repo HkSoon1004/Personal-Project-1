@@ -29,6 +29,12 @@ public interface CohortRepository {
      */
     boolean reserveSeat(long cohortId);
 
+    /**
+     * 저장된 기수의 상태가 expected일 때만 상태를 바꾼다. 바꿨으면 true, 그사이 관리자가 상태를 바꿨으면 false.
+     * DB의 "UPDATE cohort SET status = ? WHERE id = ? AND status = ?"와 같은 역할이다. 찬 자리 수는 건드리지 않는다.
+     */
+    boolean updateStatusIf(Cohort changed, CohortStatus expected);
+
     /** 자리 하나를 반환한다. 호출하는 쪽은 결제 상태가 실제로 바뀌었을 때만 부른다 (db-design.md 8.2). */
     void releaseSeat(long cohortId);
 

@@ -6,6 +6,7 @@ import com.careerfit.application.domain.ApplicationChannel;
 import com.careerfit.application.domain.CohortApplication;
 import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
+import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.global.auth.PasswordHasher;
 import com.careerfit.member.domain.Member;
@@ -31,7 +32,12 @@ import java.util.UUID;
  *       비밀번호는 로그인 화면에 공개하는 값이라 비밀 값이 아니다.</li>
  *   <li><b>다른 데모 회원 6명</b>: 관리자 화면(심사, 결제·환불 현황, 대시보드)을 채우는 용도.
  *       비밀번호는 서버가 뜰 때마다 무작위로 만들어 아무도 로그인할 수 없다.
- *       결제 키가 가짜라서 이 회원들의 결제는 실제로 환불할 수 없기 때문이다.</li>
+ *       결제 키가 가짜라서 이 회원들의 결제는 토스로 환불할 수 없기 때문이다.
+ *       (데모 결제 키는 DemoPaymentGateway가 토스를 부르지 않고 환불 성공으로 처리한다)</li>
+ *   <li><b>폐강 시연</b>: 모집이 어제 끝났는데 확정 인원(3명)이 최소 인원(8명)보다 적은 PM 5기.
+ *       서버가 뜨고 첫 스케줄러 실행(5초 뒤)에서 폐강 배치가 폐강하고 3명을 전액 환불한다. 공개 데모 계정도 이 3명에 들어 있다.</li>
+ *   <li><b>환불 재시도 시연</b>: 자동 재시도 3번이 모두 실패한 환불 한 건. 관리자 결제·환불 현황에 "처리 필요"로 보이고,
+ *       "다시 시도"를 누르면 데모 결제라 성공한다.</li>
  * </ul>
  *
  * 시각은 모두 "서버가 뜬 시각" 기준의 상대값이다 (예: 3일 전에 지원). 기수의 남은 자리(reservedCount)는
@@ -43,6 +49,14 @@ final class DemoData {
     /** 공개 데모 계정. 로그인 화면(LoginPage)과 docs/deploy.md에 같은 값을 적어 둔다. */
     static final String DEMO_LOGIN_ID = "demo";
     static final String DEMO_PASSWORD = "demo1234!";
+
+    /** 데모 결제의 결제 키 앞부분. 토스가 만든 실제 결제 키는 이렇게 시작하지 않는다 */
+    private static final String DEMO_PAYMENT_KEY_PREFIX = "demo_";
+
+    /** 시연용 데이터가 만든 가짜 결제인지 (DemoPaymentGateway가 토스를 부르지 않고 환불 성공으로 처리한다) */
+    static boolean isDemoPaymentKey(String paymentKey) {
+        return paymentKey != null && paymentKey.startsWith(DEMO_PAYMENT_KEY_PREFIX);
+    }
 
     private final MemberRepository memberRepository;
     private final ApplicationRepository applicationRepository;
@@ -97,8 +111,8 @@ final class DemoData {
         submitted(seoyeon, c.frontend9(), 3);
         accepted(doyoon, c.frontend9(), 4, 1);
         canceled(minjun, c.frontend9(), 6, 5);
-        // 디자인 7기: 수강 확정 1, 심사중 1
-        confirmed(jiho, c.design7(), 5);
+        // 디자인 7기: 수강 확정 1 (환불을 요청했지만 자동 재시도 3번이 모두 실패), 심사중 1
+        refundFailedThreeTimes(jiho, c.design7(), 5, 1);
         submitted(haeun, c.design7(), 1);
         // PM 6기: 심사중 1, 불합격 1
         submitted(yujin, c.pm6(), 2);
@@ -106,6 +120,22 @@ final class DemoData {
         // Next.js 8기 (개강함): 수강 확정 1, 개강 후 부분 환불 1
         confirmed(doyoon, c.next8(), 30);
         refunded(haeun, c.next8(), 28, 1, "수강 시간 확보 어려움");
+
+        // PM 5기: 모집이 어제 끝났는데 확정 3명 < 최소 8명 → 서버가 뜬 직후 폐강 배치가 폐강하고 전액 환불한다
+        long pm5 = underfilledCohort(c.pmCourse());
+        confirmed(demo, pm5, 12);
+        confirmed(minjun, pm5, 14);
+        confirmed(jiho, pm5, 13);
+    }
+
+    /** 모집이 어제 끝났고 일주일 뒤 개강하는 PM 5기 (정원 25명, 최소 8명). 찬 자리 3개는 아래 수강 확정 3명이다. */
+    private long underfilledCohort(long pmCourseId) {
+        LocalDateTime recruitEnd = daysAgo(1);
+        Cohort cohort = Cohort.register(pmCourseId, 5, daysAgo(30), recruitEnd,
+                        now.toLocalDate().plusDays(7), now.toLocalDate().plusDays(7).plusMonths(6),
+                        25, 8, 3_400_000)
+                .withSampleState(CohortStatus.CLOSED, 3);
+        return cohortRepository.save(cohort).getId();
     }
 
     private long member(String loginId, String passwordHash, String name, String phone) {
@@ -156,7 +186,7 @@ final class DemoData {
                 .confirm(paidAt));
         Payment payment = Payment.ready(application.getId(), "CF-DEMO-" + UUID.randomUUID(),
                 cohort(cohortId).getPrice(), paidAt)
-                .approve("demo_" + UUID.randomUUID(), "카드", paidAt, paidAt);
+                .approve(DEMO_PAYMENT_KEY_PREFIX + UUID.randomUUID(), "카드", paidAt, paidAt);
         paymentRepository.save(payment);
         return application;
     }
@@ -182,6 +212,22 @@ final class DemoData {
         refundRepository.save(Refund.request(payment.getId(), quote.amount(), reason, refundedAt)
                 .complete(refundedAt));
         applicationRepository.update(application.refund(refundedAt));
+    }
+
+    /**
+     * 수강 확정 후 환불을 요청했지만 토스 취소가 처음 요청과 자동 재시도 3번(5분 간격) 모두 실패한 상태.
+     * 결제는 결제 완료, 지원서는 수강 확정 그대로이고, 관리자 화면에 "처리 필요"로 보인다.
+     */
+    private void refundFailedThreeTimes(long memberId, long cohortId, int submittedDaysAgo, int requestedDaysAgo) {
+        CohortApplication application = confirmed(memberId, cohortId, submittedDaysAgo);
+        Payment payment = paymentRepository.findByApplicationId(application.getId()).getFirst();
+        LocalDateTime requestedAt = daysAgo(requestedDaysAgo);
+        Refund refund = Refund.request(payment.getId(), payment.getAmount(), "개인 사정", requestedAt).fail(requestedAt);
+        for (int i = 1; i <= Refund.MAX_AUTO_RETRIES; i++) {
+            LocalDateTime retriedAt = requestedAt.plus(Refund.RETRY_INTERVAL.multipliedBy(i));
+            refund = refund.retry(retriedAt).fail(retriedAt);
+        }
+        refundRepository.save(refund);
     }
 
     private CohortApplication submit(long memberId, long cohortId, int submittedDaysAgo) {

@@ -22,6 +22,18 @@ export const CHANNEL_LABEL: Record<ApplicationChannel, string> = {
   REFERRAL: "지인 및 수료생 추천",
 };
 
+/**
+ * 폐강된 기수의 심사중·합격 지원서. 지원서 상태는 그대로 두고(2026-12-04 결정) 화면에서 "폐강"으로 보여 준다.
+ * 이 지원서는 심사·결제가 막혀 있다. (수강 확정자는 전액 환불되어 "환불 완료"가 된다)
+ */
+export const isClosedByCohortCancel = (application: { status: ApplicationStatus; cohort: { status: string } }) =>
+  application.cohort.status === "CANCELED" &&
+  (application.status === "SUBMITTED" || application.status === "ACCEPTED");
+
+/** 화면에 보여 줄 지원서 상태 이름 (폐강된 기수의 진행 중 지원서는 "폐강") */
+export const applicationLabel = (application: { status: ApplicationStatus; cohort: { status: string } }) =>
+  isClosedByCohortCancel(application) ? "폐강" : APPLICATION_STATUS_LABEL[application.status];
+
 /** 끝난 지원서: 마이페이지에서 흐리게 보여 준다. */
 export const isFinished = (status: ApplicationStatus) =>
   status === "CANCELED" || status === "REJECTED" || status === "EXPIRED" || status === "REFUNDED";
