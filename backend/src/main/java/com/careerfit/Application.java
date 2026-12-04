@@ -103,7 +103,7 @@ public final class Application {
         ApplicationRepository applicationRepository = new InMemoryApplicationRepository();
         PaymentRepository paymentRepository = new InMemoryPaymentRepository();
         RefundRepository refundRepository = new InMemoryRefundRepository();
-        SampleData.load(courseRepository, cohortRepository);
+        SampleData.SampleCohorts sampleCohorts = SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
         MemberService memberService = new MemberService(memberRepository, passwordHasher, clock);
@@ -113,7 +113,7 @@ public final class Application {
         AdminCohortService adminCohortService = new AdminCohortService(cohortRepository, courseRepository);
         ApplicationService applicationService =
                 new ApplicationService(applicationRepository, cohortRepository, courseRepository, clock);
-        // 메일: M4 7단계에서 실제 메일 서비스 구현으로 바꾼다. 지금은 보낼 내용을 로그에 남긴다.
+        // 메일: 실제 발송은 보류 중이다 (CLAUDE.md M4). 지금은 보낼 내용을 로그에 남긴다.
         Mailer mailer = new LoggingMailer();
         ApplicationNotifier applicationNotifier = new ApplicationNotifier(mailer);
         AdminApplicationService adminApplicationService = new AdminApplicationService(applicationRepository,
@@ -134,6 +134,11 @@ public final class Application {
         PaymentDeadlineService paymentDeadlineService = new PaymentDeadlineService(applicationRepository,
                 paymentRepository, cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         createAdmin(config, memberService);
+        if (config.demoData()) {
+            DemoData.load(sampleCohorts, memberRepository, applicationRepository, paymentRepository,
+                    refundRepository, cohortRepository, passwordHasher, clock);
+            log.info("시연용 데이터 생성: 공개 데모 계정 {}, 데모 회원 6명", DemoData.DEMO_LOGIN_ID);
+        }
 
         // 컨트롤러 → 경로 등록
         Router router = new Router();

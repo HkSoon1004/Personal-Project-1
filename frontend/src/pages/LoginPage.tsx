@@ -8,6 +8,10 @@ import { useAuth } from "../hooks/useAuth";
 const inputClass =
   "bg-surface-1 border border-hairline rounded-md px-sm py-sm min-h-11 font-body text-body text-ink placeholder:text-ink-muted focus:border-ink focus:ring-0";
 
+/** 공개 데모 계정 (백엔드 DemoData.DEMO_LOGIN_ID / DEMO_PASSWORD와 같은 값). 비밀 값이 아니라 일부러 공개하는 값이다. */
+const DEMO_LOGIN_ID = "demo";
+const DEMO_PASSWORD = "demo1234!";
+
 /** 로그인 후 돌아갈 주소. 다른 사이트로 보내는 주소(//evil.com 등)는 받지 않는다. */
 function safeRedirect(value: string | null): string {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
@@ -100,6 +104,26 @@ export default function LoginPage() {
             {submitting ? "로그인 중..." : "로그인"}
           </button>
         </form>
+
+        {/* 둘러보기용 공개 데모 계정. 백엔드 DemoData와 같은 값이고, 서버가 재시작하면 처음 상태로 돌아간다. */}
+        <div className="bg-canvas border border-hairline-soft rounded-md p-md flex flex-col gap-xs">
+          <p className="font-body text-body-sm text-ink">
+            둘러보기용 데모 계정: <strong>{DEMO_LOGIN_ID}</strong> / <strong>{DEMO_PASSWORD}</strong>
+          </p>
+          <p className="font-body text-body-sm text-ink-muted">
+            합격한 지원서가 있어 결제(테스트 결제, 실제 청구 없음)와 환불까지 해볼 수 있어요. 데이터는 서버가 다시 시작되면 처음 상태로 돌아가요.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoginId(DEMO_LOGIN_ID);
+              setPassword(DEMO_PASSWORD);
+            }}
+            className="self-start font-body text-body-sm text-ink underline underline-offset-4"
+          >
+            데모 계정 입력하기
+          </button>
+        </div>
 
         <p className="font-body text-body-sm text-ink-muted text-center pt-md border-t border-hairline-soft">
           계정이 없나요?{" "}

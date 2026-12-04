@@ -17,7 +17,7 @@
 | 영역 | 스택 |
 | --- | --- |
 | 백엔드 | Java 21, Gradle, **Spring 미사용**: JDK 내장 HttpServer + 가상 스레드, Jackson, 세션(DB 저장) 인증, BCrypt, SLF4J + Logback. 상세는 `docs/backend-design.md` |
-| DB | MySQL 8, JDBC 직접 사용(ORM 없음), HikariCP, Flyway (테스트: Testcontainers). 상세는 `docs/db-design.md` |
+| DB | **이번 프로젝트는 DB 없이 메모리 저장소로 마무리 (2026-12-04 결정)**. DB를 붙일 때: MySQL 8, JDBC 직접 사용(ORM 없음), HikariCP, Flyway (테스트: Testcontainers). 상세는 `docs/db-design.md` |
 | 캐시·락 | Redis (2차부터) |
 | 프론트엔드 | React 19, Vite, TypeScript, React Router, Tailwind CSS v3 (디자인 토큰은 Stitch 시안에서 가져옴), TanStack Query (API 연동 시 추가) |
 | 결제 | PG사 테스트 모드 (예: 토스페이먼츠) |
@@ -114,6 +114,10 @@ docker compose up -d
 > **작업 순서 조정 (2026-11-30):** DB는 수업에서 DB를 배운 뒤 구축한다. 그 전까지는
 > ① 프론트엔드 배포(Cloudflare Pages) → ② 페이지 디자인 수정 + 백엔드 API 구성(DB 없이, 저장소는 인터페이스 + 메모리 구현)
 > 순서로 진행하고, DB를 붙일 때 저장소 구현을 JDBC로 바꾼다.
+>
+> **추가 결정 (2026-12-04):** DB 수업까지 기간이 길어 이번 프로젝트는 **끝까지 DB 없이** 진행한다.
+> 서버가 재시작하면 데이터가 사라지므로 서버가 뜰 때마다 시연용 데이터(`DemoData`, 공개 데모 계정 `demo`)를 넣는다.
+> DB가 있어야 의미 있는 2차 기능(FR-EXT-05 Redis·k6 비교)은 DB를 붙일 때 한다.
 
 - [x] 프론트엔드 Cloudflare Pages 배포 (정적 페이지, 2026-11-30, https://careerfit-49z.pages.dev)
 - [ ] M0. 기획과 시안 (화면 설계서, Stitch 시안, ERD 확정)
@@ -145,6 +149,7 @@ docker compose up -d
   - [x] 관리자 A-05 결제·환불 현황, A-01 대시보드 (2026-12-03, `GET /api/admin/payments?cohortId=`, `GET /api/admin/dashboard`. 결제 현황 서비스는 `refund` 패키지, 대시보드는 `dashboard` 패키지. 상태 필터는 화면에서, 시안의 기간 입력은 뺌)
   - [ ] 실제 메일 발송 (`LoggingMailer` 교체) → **보류 (2026-12-04)**: 지금은 로그로 대신하고, 최종 마무리 단계에서 여유가 되면 추가. 후보는 Brevo(도메인 없이 보내는 사람 주소 인증만으로 발송 가능, HTTP API라 Render SMTP 차단과 무관)
   - [x] 배포 사이트에서 지원부터 환불까지 확인 (2026-12-03, 5·6단계 작업 중 사용자가 확인)
+- [x] 시연용 시작 데이터 + DB 없이 마무리하는 결정 문서화 (2026-12-04, `DemoData`: 공개 데모 계정 `demo`/`demo1234!`(로그인 화면에 안내, 합격·심사중·불합격 지원서) + 로그인 불가 데모 회원 6명(확정·환불·만료·취소 등). `DEMO_DATA=false`로 끌 수 있고 테스트는 끔)
 - [ ] M5~. 2차 기능
 
 진행하면서 이 체크리스트와 결정 사항을 갱신한다.

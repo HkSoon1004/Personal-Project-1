@@ -23,7 +23,11 @@ final class SampleData {
     private SampleData() {
     }
 
-    static void load(CourseRepository courseRepository, CohortRepository cohortRepository) {
+    /** 시연용 데이터(DemoData)가 지원서를 넣을 기수들의 id */
+    record SampleCohorts(long backend12, long frontend9, long design7, long pm6, long next8) {
+    }
+
+    static SampleCohorts load(CourseRepository courseRepository, CohortRepository cohortRepository) {
         long backend = courseRepository.save(Course.register(
                 "백엔드 자바 스프링 부트캠프",
                 CourseCategory.BACKEND,
@@ -42,8 +46,8 @@ final class SampleData {
                                 "프론트엔드·디자이너와 협업하여 실제 커머스 서비스를 설계·배포하고 부하 테스트를 수행합니다.")),
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, 기초 프로그래밍 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
-        cohortRepository.save(cohort(backend, 12, "2026-11-20", "2026-12-15", "2027-01-04", "2027-06-25",
-                30, 4_200_000, CohortStatus.RECRUITING, 22));
+        long backend12 = cohortRepository.save(cohort(backend, 12, "2026-11-20", "2026-12-15", "2027-01-04", "2027-06-25",
+                30, 4_200_000, CohortStatus.RECRUITING, 22)).getId();
         cohortRepository.save(cohort(backend, 13, "2027-01-25", "2027-02-19", "2027-03-02", "2027-08-20",
                 30, 4_200_000, CohortStatus.SCHEDULED, 0));
 
@@ -65,8 +69,8 @@ final class SampleData {
                                 "디자이너와 함께 컴포넌트 라이브러리를 만들고, 테스트와 CI/CD를 갖춘 서비스를 배포합니다.")),
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, HTML·CSS·JavaScript 기초 문법을 익힌 예비 프론트엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
-        cohortRepository.save(cohort(frontend, 9, "2026-11-25", "2026-12-20", "2027-01-11", "2027-07-02",
-                30, 3_800_000, CohortStatus.RECRUITING, 18));
+        long frontend9 = cohortRepository.save(cohort(frontend, 9, "2026-11-25", "2026-12-20", "2027-01-11", "2027-07-02",
+                30, 3_800_000, CohortStatus.RECRUITING, 18)).getId();
 
         long design = courseRepository.save(Course.register(
                 "프로덕트 UI/UX 디자인 부트캠프",
@@ -86,8 +90,8 @@ final class SampleData {
                                 "개발자·PM과 한 팀이 되어 핸드오프, 사용성 테스트, 출시 회고까지 경험합니다.")),
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, Figma 등 디자인 도구를 다뤄 본 경험이 있는 예비 프로덕트 디자이너를 대상으로 합니다.",
                 List.of(), true)).getId();
-        cohortRepository.save(cohort(design, 7, "2026-11-28", "2026-12-22", "2027-01-18", "2027-07-09",
-                25, 3_600_000, CohortStatus.RECRUITING, 20));
+        long design7 = cohortRepository.save(cohort(design, 7, "2026-11-28", "2026-12-22", "2027-01-18", "2027-07-09",
+                25, 3_600_000, CohortStatus.RECRUITING, 20)).getId();
 
         long pm = courseRepository.save(Course.register(
                 "IT 프로덕트 매니저 부트캠프",
@@ -107,8 +111,8 @@ final class SampleData {
                                 "PRD 작성, 로드맵 수립, 스프린트 운영으로 개발·디자인 팀과 서비스를 출시합니다.")),
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, IT 서비스 기획이나 운영에 관심이 있는 예비 PM을 대상으로 합니다. 전공과 개발 경험은 묻지 않습니다.",
                 List.of(), true)).getId();
-        cohortRepository.save(cohort(pm, 6, "2026-11-24", "2026-12-28", "2027-01-25", "2027-07-16",
-                25, 3_400_000, CohortStatus.RECRUITING, 14));
+        long pm6 = cohortRepository.save(cohort(pm, 6, "2026-11-24", "2026-12-28", "2027-01-25", "2027-07-16",
+                25, 3_400_000, CohortStatus.RECRUITING, 14)).getId();
 
         long node = courseRepository.save(Course.register(
                 "백엔드 Node.js & NestJS 실무 과정",
@@ -149,8 +153,9 @@ final class SampleData {
                                 "성능 측정과 최적화, 엣지 배포, 모니터링을 갖춘 서비스를 팀으로 출시합니다.")),
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, React 기초를 경험해 본 예비 프론트엔드·풀스택 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
-        cohortRepository.save(cohort(next, 8, "2026-10-15", "2026-11-15", "2026-12-01", "2027-05-21",
-                30, 4_000_000, CohortStatus.CLOSED, 30));
+        long next8 = cohortRepository.save(cohort(next, 8, "2026-10-15", "2026-11-15", "2026-12-01", "2027-05-21",
+                30, 4_000_000, CohortStatus.CLOSED, 30)).getId();
+        return new SampleCohorts(backend12, frontend9, design7, pm6, next8);
     }
 
     /** 모집은 시작일 00:00부터 마감일 23:59:59까지. 최소 개강 인원은 정원의 1/3로 둔다. */
