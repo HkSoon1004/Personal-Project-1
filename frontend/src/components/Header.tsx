@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
 import { useAuth } from "../hooks/useAuth";
+import { useCourses } from "../hooks/useCourses";
+import { activeEarlyBirdPrice, CATEGORY_LABEL, daysUntilRecruitEnd } from "../utils/course";
 import Logo from "./Logo";
 
 const menus = [
@@ -31,6 +33,51 @@ function MenuBadge({ text }: { text: string }) {
   );
 }
 
+/**
+ * 모집 안내 띠. 모집 중인 기수 가운데 마감이 가장 빠른 기수를 실제 데이터로 보여 준다.
+ * 과정 목록은 메인·목록 화면과 같은 queryKey(["courses"])라 한 번만 받는다.
+ * 불러오는 중이거나 모집 중인 기수가 없으면 과정 목록으로 가는 안내를 보여 줘 띠 높이가 바뀌지 않게 한다.
+ */
+function RecruitBanner({ onClick }: { onClick: () => void }) {
+  const { data: courses } = useCourses();
+  const next = courses
+    ?.flatMap((course) =>
+      course.cohorts
+        .filter((cohort) => cohort.status === "RECRUITING" && daysUntilRecruitEnd(cohort) >= 0)
+        .map((cohort) => ({ course, cohort })),
+    )
+    .sort((a, b) => a.cohort.recruitEndAt.localeCompare(b.cohort.recruitEndAt))[0];
+
+  const end = next?.cohort.recruitEndAt;
+  return (
+    <Link
+      to={next ? `/courses/${next.course.id}` : "/courses"}
+      onClick={onClick}
+      className="block bg-inverse-canvas text-inverse-ink hover:bg-primary transition-colors duration-state-change"
+    >
+      <div className="max-w-[1280px] mx-auto px-lg h-9 flex items-center justify-center gap-xs font-caption text-caption">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+        {next && end ? (
+          <span>
+            <strong className="font-semibold">
+              {CATEGORY_LABEL[next.course.category]} {next.cohort.generation}기
+            </strong>{" "}
+            모집 중
+            <span className="hidden sm:inline">
+              {" "}
+              · {Number(end.slice(5, 7))}월 {Number(end.slice(8, 10))}일 마감, 남은 자리 {next.cohort.remainingSeats}석
+              {activeEarlyBirdPrice(next.cohort) !== null && " · 얼리버드 진행 중"}
+            </span>
+          </span>
+        ) : (
+          <span>부트캠프 기수별 모집 일정 보기</span>
+        )}
+        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
+      </div>
+    </Link>
+  );
+}
+
 export default function Header() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -48,21 +95,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-30">
-      {/* 모집 안내 띠 */}
-      <Link
-        to="/courses/1"
-        onClick={close}
-        className="block bg-inverse-canvas text-inverse-ink hover:bg-primary transition-colors duration-state-change"
-      >
-        <div className="max-w-[1280px] mx-auto px-lg h-9 flex items-center justify-center gap-xs font-caption text-caption">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-          <span>
-            <strong className="font-semibold">백엔드 12기</strong> 모집 중
-            <span className="hidden sm:inline"> · 12월 15일 마감, 남은 자리 8석</span>
-          </span>
-          <span className="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_forward</span>
-        </div>
-      </Link>
+      <RecruitBanner onClick={close} />
 
       <div className="bg-canvas/90 backdrop-blur border-b border-hairline-soft">
         <div className="max-w-[1280px] mx-auto px-lg h-16 flex items-center justify-between gap-lg">

@@ -1,7 +1,7 @@
+import type { ComponentType } from "react";
 import type { RouteObject } from "react-router";
 import RequireAdmin from "./components/RequireAdmin";
 import RequireLogin from "./components/RequireLogin";
-import AdminLayout from "./layouts/AdminLayout";
 import UserLayout from "./layouts/UserLayout";
 import ApplyDonePage from "./pages/ApplyDonePage";
 import ApplyPage from "./pages/ApplyPage";
@@ -17,12 +17,14 @@ import NotFoundPage from "./pages/NotFoundPage";
 import PaymentPage from "./pages/PaymentPage";
 import PaymentResultPage from "./pages/PaymentResultPage";
 import SignupPage from "./pages/SignupPage";
-import AdminApplicationsPage, { AdminApplicationsEntry } from "./pages/admin/AdminApplicationsPage";
-import AdminCohortsPage from "./pages/admin/AdminCohortsPage";
-import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
-import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
-import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
+
+/**
+ * 관리자 화면은 관리자만 들어오므로 처음 받는 JS 파일에 넣지 않고, 그 경로에 들어갈 때 따로 받는다 (React Router의 lazy).
+ * 일반 방문자는 관리자 코드를 내려받지 않아 첫 화면이 가벼워진다.
+ */
+const lazyPage = (load: () => Promise<{ default: ComponentType }>) => async () => ({
+  Component: (await load()).default,
+});
 
 // 화면 ID는 docs/REQUIREMENTS.md 7장 화면 목록을 따른다.
 // 헤더의 로그인 상태는 /api/me로 확인한 실제 값이다 (components/AuthProvider.tsx).
@@ -60,15 +62,19 @@ export const routes: RouteObject[] = [
     element: <RequireAdmin />,
     children: [
       {
-        element: <AdminLayout />,
+        lazy: lazyPage(() => import("./layouts/AdminLayout")),
         children: [
-          { index: true, element: <AdminDashboardPage /> }, // A-01
-          { path: "courses", element: <AdminCoursesPage /> }, // A-02
-          { path: "cohorts", element: <AdminCohortsPage /> }, // A-03
-          { path: "applications", element: <AdminApplicationsEntry /> }, // A-04 사이드바 입구: 모집 중인 기수로 보낸다
-          { path: "cohorts/:cohortId/applications", element: <AdminApplicationsPage /> }, // A-04
-          { path: "payments", element: <AdminPaymentsPage /> }, // A-05
-          { path: "coupons", element: <AdminCouponsPage /> }, // A-06
+          { index: true, lazy: lazyPage(() => import("./pages/admin/AdminDashboardPage")) }, // A-01
+          { path: "courses", lazy: lazyPage(() => import("./pages/admin/AdminCoursesPage")) }, // A-02
+          { path: "cohorts", lazy: lazyPage(() => import("./pages/admin/AdminCohortsPage")) }, // A-03
+          {
+            // A-04 사이드바 입구: 모집 중인 기수로 보낸다
+            path: "applications",
+            lazy: async () => ({ Component: (await import("./pages/admin/AdminApplicationsPage")).AdminApplicationsEntry }),
+          },
+          { path: "cohorts/:cohortId/applications", lazy: lazyPage(() => import("./pages/admin/AdminApplicationsPage")) }, // A-04
+          { path: "payments", lazy: lazyPage(() => import("./pages/admin/AdminPaymentsPage")) }, // A-05
+          { path: "coupons", lazy: lazyPage(() => import("./pages/admin/AdminCouponsPage")) }, // A-06
         ],
       },
     ],
