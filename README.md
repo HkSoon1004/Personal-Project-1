@@ -150,12 +150,13 @@ cd backend && ./gradlew test         # 백엔드 테스트
 | [`docs/api.md`](docs/api.md) | API 명세 (요청·응답 예시, 에러) |
 | [`docs/backend-design.md`](docs/backend-design.md) | 백엔드 기술 선택, 요청 흐름, 세션 인증 |
 | [`docs/erd.md`](docs/erd.md), [`docs/db-design.md`](docs/db-design.md) | DB 스키마, 결제·정원 처리 규칙 (DB를 붙일 때 기준) |
+| [`docs/db-migration-guide.md`](docs/db-migration-guide.md) | 메모리 저장소를 MySQL로 바꾸는 단계별 안내서 |
 | [`docs/deploy.md`](docs/deploy.md) | 배포 구성과 환경 변수 |
 | [`docs/conventions.md`](docs/conventions.md) | 코딩 컨벤션과 테스트 원칙 |
 
 ## 하지 않은 것과 다음 단계
 
-- **DB 연결**: MySQL 8 + JDBC + Flyway로 메모리 저장소를 바꿉니다 (DB 수업 뒤 진행 예정).
+- **DB 연결**: MySQL 8 + JDBC + Flyway로 메모리 저장소를 바꿉니다 (DB 수업 뒤 진행 예정, 순서는 [`docs/db-migration-guide.md`](docs/db-migration-guide.md)).
 - **실제 메일 발송**: 지금은 메일 내용을 서버 로그에 남깁니다(`LoggingMailer`). 후보는 Brevo HTTP API입니다.
 - **모집 오픈 사전 알림**: 실제 메일 발송과 함께 다시 검토합니다.
 - **Redis 정원 선점과 k6 부하 비교**: DB 방식과 비교해야 의미가 있어 DB를 붙인 뒤 합니다.

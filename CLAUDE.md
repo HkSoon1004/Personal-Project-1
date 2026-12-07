@@ -36,6 +36,7 @@
 │   ├── db-design.md         # DB 구성, 스키마·JDBC 규칙, 결제·정원 처리 규칙
 │   ├── erd.md               # ERD (테이블·컬럼·제약 상세)
 │   ├── api.md               # API 명세 (요청·응답 예시)
+│   ├── db-migration-guide.md # 메모리 저장소 → MySQL 단계별 안내서
 │   ├── deploy.md            # 배포 구성 (Render, Cloudflare Pages, 환경 변수)
 │   └── design/stitch/       # Stitch 화면 시안 원본 (화면별 code.html + 디자인 시스템 문서)
 ├── db/                      # SQL 파일
@@ -159,6 +160,6 @@ cd frontend && npm run build
   - [x] 폐강 배치 FR-EXT-04 + 환불 재시도 FR-RFD-05 (2026-12-04, `CohortCancellationService`(모집 마감 시각 판단, 확정 인원 = 찬 자리 - 결제 중), 폐강 기수의 심사중·합격 지원서는 상태 그대로 + 심사·결제 막기, 환불은 실패 후 5분 간격 최대 3번 + 관리자 "다시 시도" `POST /api/admin/refunds/{id}/retry`, 토스 `Idempotency-Key`. 데모: 서버 시작 직후 폐강되는 PM 5기, "처리 필요" 환불 1건, 데모 결제는 `DemoPaymentGateway`가 토스 없이 환불)
   - [x] 얼리버드 가격 FR-EXT-02 + 쿠폰 FR-EXT-03 (A-06) (2026-12-07, 얼리버드는 기수당 한 구간(`Cohort.earlyBirdPrice`·`earlyBirdEndAt`, A-03 폼), 금액은 `PaymentPrice`로 정가 → 얼리버드 → 쿠폰 순서, 결제 준비 시각 기준. 쿠폰은 `coupon` 패키지, 결제 화면에서 코드 입력, 1인 1회·총 수량, 사용 기록은 승인 직전(`CouponRepository.claim`)에 남기고 승인 실패·전액 환불이면 복원, 부분 환불은 복원 안 함. 금액 미리 보기 `GET /api/applications/{id}/payment-quote`, A-06은 목록·등록·사용 중지만. 데모 쿠폰 `WELCOME10`)
   - [ ] ~~모집 오픈 사전 알림 FR-NTF-02 (실제 메일과 함께)~~ → **하지 않음 (2026-12-07)**: 일정상 마무리. DB 수업 뒤 다시 검토
-- [x] 마무리: 문서 정리, 최종 점검 (2026-12-07, 배포 사이트에서 얼리버드·쿠폰 확인. README에 기능·기술 결정·실행 방법 정리, CI 액션을 Node 24용 v5로 올림. 헤더 모집 안내 띠를 실제 데이터로, 관리자 화면 lazy 로딩 + 라이브러리 파일 분리로 번들 경고 해결. DB 연결은 DB 수업 뒤)
+- [x] 마무리: 문서 정리, 최종 점검 (2026-12-07, 배포 사이트에서 얼리버드·쿠폰 확인. README에 기능·기술 결정·실행 방법 정리, CI 액션을 Node 24용 v5로 올림. 헤더 모집 안내 띠를 실제 데이터로, 관리자 화면 lazy 로딩 + 라이브러리 파일 분리로 번들 경고 해결. DB 연결은 DB 수업 뒤, 순서는 `docs/db-migration-guide.md`)
 
 진행하면서 이 체크리스트와 결정 사항을 갱신한다.
