@@ -19,6 +19,7 @@ import PaymentResultPage from "./pages/PaymentResultPage";
 import SignupPage from "./pages/SignupPage";
 import AdminApplicationsPage, { AdminApplicationsEntry } from "./pages/admin/AdminApplicationsPage";
 import AdminCohortsPage from "./pages/admin/AdminCohortsPage";
+import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminPaymentsPage from "./pages/admin/AdminPaymentsPage";
@@ -67,6 +68,7 @@ export const routes: RouteObject[] = [
           { path: "applications", element: <AdminApplicationsEntry /> }, // A-04 사이드바 입구: 모집 중인 기수로 보낸다
           { path: "cohorts/:cohortId/applications", element: <AdminApplicationsPage /> }, // A-04
           { path: "payments", element: <AdminPaymentsPage /> }, // A-05
+          { path: "coupons", element: <AdminCouponsPage /> }, // A-06
         ],
       },
     ],

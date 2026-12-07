@@ -37,6 +37,10 @@ export type AdminCohort = {
   reservedCount: number;
   remainingSeats: number;
   price: number;
+  /** 얼리버드 가격 (FR-EXT-02). 없으면 null */
+  earlyBirdPrice: number | null;
+  /** 얼리버드 마감 시각 (서울). 이 시각 전에 결제를 시작하면 얼리버드 가격 */
+  earlyBirdEndAt: string | null;
 };
 
 /** 기수 등록·수정 요청 본문 */
@@ -51,6 +55,8 @@ export type CohortInput = Pick<
   | "capacity"
   | "minCapacity"
   | "price"
+  | "earlyBirdPrice"
+  | "earlyBirdEndAt"
 >;
 
 export function fetchAdminCourses() {
@@ -185,4 +191,44 @@ export function retryRefund(refundId: number) {
 
 export function fetchDashboard() {
   return apiFetch<Dashboard>("/api/admin/dashboard");
+}
+
+// ---- 쿠폰 (docs/api.md "관리자 쿠폰", FR-EXT-03) ----
+
+export type DiscountType = "FIXED" | "RATE";
+export type CouponStatus = "SCHEDULED" | "ACTIVE" | "SOLD_OUT" | "EXPIRED" | "STOPPED";
+
+export type AdminCoupon = {
+  id: number;
+  /** 회원이 결제 화면에 입력하는 코드 (대문자) */
+  code: string;
+  name: string;
+  discountType: DiscountType;
+  /** 정액이면 원, 정률이면 % */
+  discountValue: number;
+  validFrom: string;
+  validUntil: string;
+  totalQuantity: number;
+  /** 지금 쓰이고 있는 수 (복원된 사용은 빼고) */
+  usedCount: number;
+  status: CouponStatus;
+};
+
+/** 쿠폰 등록 요청 본문 */
+export type CouponInput = Pick<
+  AdminCoupon,
+  "code" | "name" | "discountType" | "discountValue" | "validFrom" | "validUntil" | "totalQuantity"
+>;
+
+export function fetchAdminCoupons() {
+  return apiFetch<AdminCoupon[]>("/api/admin/coupons");
+}
+
+export function createCoupon(input: CouponInput) {
+  return apiFetch<AdminCoupon>("/api/admin/coupons", { method: "POST", body: input });
+}
+
+/** 사용 중지. 이미 이 쿠폰으로 결제한 건은 그대로다. */
+export function deactivateCoupon(couponId: number) {
+  return apiFetch<AdminCoupon>(`/api/admin/coupons/${couponId}/deactivate`, { method: "PATCH" });
 }

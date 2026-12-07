@@ -96,6 +96,48 @@ class PaymentApiTest {
     }
 
     @Test
+    void 관리자가_만든_쿠폰을_결제에_쓰면_얼리버드_가격에서_할인되고_사용_수가_늘어난다() throws Exception {
+        assertError(send("GET", "/api/admin/coupons", null, userCookie), 403, "FORBIDDEN");
+        HttpResponse<String> created = send("POST", "/api/admin/coupons", Map.of(
+                "code", "welcome10", "name", "신규 회원 10% 할인", "discountType", "RATE", "discountValue", 10,
+                "validFrom", "2026-12-01T00:00:00", "validUntil", "2026-12-31T23:59:59", "totalQuantity", 100),
+                adminCookie);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        assertThat(JSON.readTree(created.body()).get("code").asText()).isEqualTo("WELCOME10");
+        assertError(send("POST", "/api/admin/coupons", Map.of(
+                "code", "WELCOME10", "name", "중복", "discountType", "FIXED", "discountValue", 1000,
+                "validFrom", "2026-12-01T00:00:00", "validUntil", "2026-12-31T23:59:59", "totalQuantity", 1),
+                adminCookie), 409, "DUPLICATE_COUPON_CODE");
+
+        // 백엔드 12기: 정가 4,200,000원, 얼리버드 3,780,000원 (2026-12-13까지) → 10% 쿠폰 378,000원 할인
+        HttpResponse<String> quoted = send("GET", "/api/applications/" + applicationId
+                + "/payment-quote?couponCode=welcome10", null, userCookie);
+        assertThat(quoted.statusCode()).as(quoted.body()).isEqualTo(200);
+        JsonNode quote = JSON.readTree(quoted.body());
+        assertThat(quote.get("regularPrice").asLong()).isEqualTo(4_200_000);
+        assertThat(quote.get("earlyBirdDiscount").asLong()).isEqualTo(420_000);
+        assertThat(quote.get("couponDiscount").asLong()).isEqualTo(378_000);
+        assertThat(quote.get("amount").asLong()).isEqualTo(3_402_000);
+        assertError(send("GET", "/api/applications/" + applicationId + "/payment-quote?couponCode=NOPE",
+                null, userCookie), 400, "COUPON_NOT_AVAILABLE");
+
+        JsonNode ready = JSON.readTree(send("POST", "/api/applications/" + applicationId + "/payments",
+                Map.of("couponCode", "WELCOME10"), userCookie).body());
+        assertThat(ready.get("amount").asLong()).isEqualTo(3_402_000);
+        HttpResponse<String> confirmed = send("POST", "/api/payments/confirm", Map.of("paymentKey", "pay-key",
+                "orderId", ready.get("orderId").asText(), "amount", 3_402_000), userCookie);
+        assertThat(confirmed.statusCode()).as(confirmed.body()).isEqualTo(200);
+
+        JsonNode coupon = JSON.readTree(send("GET", "/api/admin/coupons", null, adminCookie).body()).get(0);
+        assertThat(coupon.get("usedCount").asInt()).isEqualTo(1);
+        assertThat(coupon.get("status").asText()).isEqualTo("ACTIVE");
+
+        HttpResponse<String> stopped = send("PATCH", "/api/admin/coupons/" + coupon.get("id").asLong()
+                + "/deactivate", null, adminCookie);
+        assertThat(JSON.readTree(stopped.body()).get("status").asText()).isEqualTo("STOPPED");
+    }
+
+    @Test
     void 결제한_뒤_내역을_보고_환불하면_환불_완료가_된다() throws Exception {
         JsonNode ready = JSON.readTree(send("POST", "/api/applications/" + applicationId + "/payments", null,
                 userCookie).body());

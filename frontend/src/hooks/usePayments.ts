@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { confirmPayment, fetchMyPayments, preparePayment, requestRefund } from "../api/payments";
+import { confirmPayment, fetchMyPayments, fetchPaymentQuote, preparePayment, requestRefund } from "../api/payments";
 
 // 결제 요청. 결제가 끝나면 지원서 상태(수강 확정)와 남은 자리가 바뀌므로 관련 데이터를 새로 받게 한다.
 
@@ -10,6 +10,18 @@ export function usePreparePayment() {
     // 자리를 잡았으므로 과정 화면의 남은 자리 수가 바뀐다.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["courses"] }),
   });
+}
+
+/** 결제 화면의 금액 요약. 쿠폰 코드마다 따로 받아 둔다. */
+export const paymentQuoteQuery = (applicationId: number, couponCode: string | null) => ({
+  queryKey: ["me", "payment-quote", applicationId, couponCode],
+  queryFn: () => fetchPaymentQuote(applicationId, couponCode),
+  staleTime: 0,
+  retry: false,
+});
+
+export function usePaymentQuote(applicationId: number, couponCode: string | null) {
+  return useQuery(paymentQuoteQuery(applicationId, couponCode));
 }
 
 export function useConfirmPayment() {

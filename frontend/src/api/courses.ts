@@ -18,8 +18,12 @@ export type Cohort = {
   endDate: string;
   capacity: number;
   remainingSeats: number;
-  /** 원 단위 정수 */
+  /** 정가 (원 단위 정수) */
   price: number;
+  /** 얼리버드 가격 (FR-EXT-02). 없으면 null. 마감 시각이 지났으면 정가가 적용된다 */
+  earlyBirdPrice: number | null;
+  /** 얼리버드 마감 시각 (서울) */
+  earlyBirdEndAt: string | null;
 };
 
 export type CourseSummary = {

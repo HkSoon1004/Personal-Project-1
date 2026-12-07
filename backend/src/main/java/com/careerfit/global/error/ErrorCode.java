@@ -27,6 +27,8 @@ public enum ErrorCode {
     PAYMENT_FAILED(400, "결제를 완료하지 못했습니다."),
     REFUND_NOT_ALLOWED(400, "환불할 수 있는 기간이 지났습니다."),
     REFUND_IN_PROGRESS(409, "이미 처리 중인 환불이 있습니다."),
+    COUPON_NOT_AVAILABLE(400, "사용할 수 없는 쿠폰입니다."),
+    DUPLICATE_COUPON_CODE(409, "이미 있는 쿠폰 코드입니다."),
     INTERNAL_ERROR(500, "서버 내부 오류가 발생했습니다.");
 
     private final int status;

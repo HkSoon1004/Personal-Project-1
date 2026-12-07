@@ -47,9 +47,9 @@ final class SampleData {
                 "평일 09:00 ~ 19:00 풀타임 몰입이 가능하고, 기초 프로그래밍 문법을 이해한 예비 백엔드 개발자를 대상으로 합니다.",
                 List.of(), true)).getId();
         long backend12 = cohortRepository.save(cohort(backend, 12, "2026-11-20", "2026-12-15", "2027-01-04", "2027-06-25",
-                30, 4_200_000, CohortStatus.RECRUITING, 22)).getId();
+                30, 4_200_000, CohortStatus.RECRUITING, 22, 3_780_000L, "2026-12-13")).getId();
         cohortRepository.save(cohort(backend, 13, "2027-01-25", "2027-02-19", "2027-03-02", "2027-08-20",
-                30, 4_200_000, CohortStatus.SCHEDULED, 0));
+                30, 4_200_000, CohortStatus.SCHEDULED, 0, 3_780_000L, "2027-02-05"));
 
         long frontend = courseRepository.save(Course.register(
                 "프론트엔드 React & TS 부트캠프",
@@ -158,15 +158,26 @@ final class SampleData {
         return new SampleCohorts(backend12, frontend9, design7, pm6, next8, pm);
     }
 
-    /** 모집은 시작일 00:00부터 마감일 23:59:59까지. 최소 개강 인원은 정원의 1/3로 둔다. */
     private static Cohort cohort(long courseId, int generation, String recruitStart, String recruitEnd,
                                  String startDate, String endDate, int capacity, long price,
                                  CohortStatus status, int reservedCount) {
+        return cohort(courseId, generation, recruitStart, recruitEnd, startDate, endDate, capacity, price, status,
+                reservedCount, null, null);
+    }
+
+    /**
+     * 모집은 시작일 00:00부터 마감일 23:59:59까지. 최소 개강 인원은 정원의 1/3로 둔다.
+     * 얼리버드(FR-EXT-02)는 earlyBirdEnd 날짜 23:59:59까지. 얼리버드가 없으면 둘 다 null
+     */
+    private static Cohort cohort(long courseId, int generation, String recruitStart, String recruitEnd,
+                                 String startDate, String endDate, int capacity, long price,
+                                 CohortStatus status, int reservedCount, Long earlyBirdPrice, String earlyBirdEnd) {
         return Cohort.register(courseId, generation,
                         LocalDate.parse(recruitStart).atStartOfDay(),
                         LocalDateTime.of(LocalDate.parse(recruitEnd), LocalTime.of(23, 59, 59)),
                         LocalDate.parse(startDate), LocalDate.parse(endDate),
-                        capacity, capacity / 3, price)
+                        capacity, capacity / 3, price, earlyBirdPrice,
+                        earlyBirdEnd == null ? null : LocalDateTime.of(LocalDate.parse(earlyBirdEnd), LocalTime.of(23, 59, 59)))
                 .withSampleState(status, reservedCount);
     }
 }

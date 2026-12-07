@@ -137,7 +137,8 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   | --- | --- |
   | status | `SCHEDULED`(모집 전) / `RECRUITING`(모집 중) / `CLOSED`(모집 마감) / `IN_PROGRESS` / `FINISHED` / `CANCELED`(폐강). 지원 버튼은 `RECRUITING`에서만 활성화 |
   | remainingSeats | 남은 자리 = 정원 - (선점 중 + 결제 완료) |
-  | price | 원 단위 정수 |
+  | price | 정가 (원 단위 정수) |
+  | earlyBirdPrice, earlyBirdEndAt | 얼리버드 가격과 마감 시각 (FR-EXT-02). 없으면 둘 다 `null`. 마감 시각 전에 결제를 시작하면 얼리버드 가격이고, 마감 시각 정각부터는 정가다. 화면은 마감 전일 때만 보여 준다 |
 
 ### GET `/api/courses?category=BACKEND` 과정 목록
 
@@ -303,9 +304,44 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   - 폐강된 기수의 합격자는 기한 만료·안내 메일 대상에서 빠진다
 - 서버가 잠들어 스케줄러가 못 돈 경우: 결제 준비에서 자리가 없으면 만료된 선점을 먼저 정리하고 다시 시도한다
 
+### GET `/api/applications/{applicationId}/payment-quote?couponCode=WELCOME10` 결제 금액 미리 보기 (U-08, FR-EXT-02·03)
+
+결제 화면의 금액 요약에 쓴다. `couponCode`는 선택(대소문자 구분 없음). 자리를 잡거나 쿠폰을 쓰지는 않는다.
+
+`200 OK`
+
+```json
+{
+  "regularPrice": 4200000,
+  "earlyBirdDiscount": 420000,
+  "earlyBirdEndAt": "2026-12-13T23:59:59",
+  "couponCode": "WELCOME10",
+  "couponName": "신규 회원 10% 할인",
+  "couponDiscount": 378000,
+  "amount": 3402000
+}
+```
+
+- 계산 순서: 정가 → 얼리버드 가격(기간 안이면) → 쿠폰 할인 (2026-12-07 결정). 정률 쿠폰은 원 단위 아래를 버린다
+- 쿠폰을 써도 최소 결제 금액 100원은 남긴다 (0원 결제는 PG로 결제할 수 없다)
+- `earlyBirdEndAt`: 얼리버드 기간이면 마감 시각, 아니면 `null`. 쿠폰이 없으면 `couponCode`, `couponName`은 `null`, `couponDiscount`는 `0`
+- 실제 금액은 결제 준비 때 다시 계산한다. 미리 보기와 결제 준비 사이에 얼리버드가 끝나면 금액이 달라질 수 있다
+
+에러
+
+| 상황 | 응답 |
+| --- | --- |
+| 쓸 수 없는 쿠폰. `message`가 이유: 없는 코드 / 사용 기간이 아니거나 사용 중지됨 / 이미 사용함 / 모두 소진됨 | `400 COUPON_NOT_AVAILABLE` |
+| 남의 지원서 | `403 FORBIDDEN` |
+| 없는 지원서 | `404 NOT_FOUND` |
+
 ### POST `/api/applications/{applicationId}/payments` 결제 준비 (FR-PAY-01~03)
 
-본문 없음 (`Content-Type: application/json` 헤더는 보낸다).
+```json
+{ "couponCode": "WELCOME10" }
+```
+
+본문은 선택이다. 쿠폰을 안 쓰면 본문을 비우거나 `{ "couponCode": null }`을 보낸다.
 
 `201 Created`
 
@@ -320,7 +356,8 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 }
 ```
 
-- 금액은 기수 가격이다. 화면이 보낸 값을 쓰지 않는다.
+- 금액은 서버가 이 시각의 가격(얼리버드)과 쿠폰으로 계산한다 (미리 보기와 같은 규칙). 화면이 보낸 금액은 쓰지 않는다.
+- 쿠폰은 여기서 확인만 하고, 사용 기록은 결제 승인 직전에 남긴다. 그래서 선점이 만료되거나 결제가 실패하면 쿠폰은 쓰지 않은 상태로 남는다.
 - 이미 선점 중인 결제가 있으면(결제창을 닫고 다시 누른 경우) 자리를 새로 잡지 않는다. 이전 결제는 `FAILED`("새 결제 시도로 대체됨")로 닫고 새 주문 번호를 준다.
 - 선점 시간이 지난 결제가 남아 있으면 여기서 `EXPIRED`로 바꾸고 자리를 반환한 뒤 다시 선점한다.
 
@@ -332,6 +369,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 결제 기한(`paymentDueAt`)이 지남 | `400 PAYMENT_DEADLINE_PASSED` |
 | 남은 자리 없음 (지원서는 `ACCEPTED`로 남는다) | `409 COHORT_FULL` |
 | 폐강된 기수 | `409 COHORT_CANCELED` |
+| 쓸 수 없는 쿠폰 (자리를 잡지 않는다) | `400 COUPON_NOT_AVAILABLE` |
 | 없는 지원서 | `404 NOT_FOUND` |
 
 ### POST `/api/payments/confirm` 결제 승인 (FR-PAY-04~07)
@@ -366,6 +404,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 - 토스 승인 후 서버 저장에 실패하면(지원서가 그사이 기한 만료된 경우 포함) 토스 결제를 취소하고 결제를 `CANCELED`로 바꾼 뒤 `400 PAYMENT_FAILED`를 준다 (보상 처리).
 - 토스가 승인하는 사이에 선점 10분이 지나 스케줄러가 만료시켰으면 토스 결제를 취소하고 `400 PAYMENT_RESERVATION_EXPIRED`를 준다.
 - 토스에서 응답을 받지 못하면(연결 실패·시간 초과) 혹시 승인됐을 경우를 대비해 취소를 요청하고 `400 PAYMENT_FAILED`를 준다.
+- 쿠폰을 쓴 결제: 토스 승인을 부르기 직전에 쿠폰 사용을 기록한다(1인 1회, 총 수량 확인을 한 번에). 승인이 실패하거나 위의 보상 처리로 취소되면 쿠폰을 복원한다.
 
 에러
 
@@ -378,6 +417,7 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 선점 10분이 지남 (자리를 반환한다) | `400 PAYMENT_RESERVATION_EXPIRED` |
 | 토스가 거절 (자리를 반환한다. `message`는 토스의 안내 문장) | `400 PAYMENT_FAILED` |
 | 결제창을 연 사이에 기수가 폐강됨 (토스를 부르지 않고 결제를 `FAILED`로 바꾸고 자리를 반환한다) | `409 COHORT_CANCELED` |
+| 결제창을 연 사이에 쿠폰이 모두 쓰였거나 다른 결제에서 먼저 씀 (토스를 부르지 않고 결제를 `FAILED`로 바꾸고 자리를 반환한다) | `400 COUPON_NOT_AVAILABLE` |
 
 ## 환불 (FR-RFD)
 
@@ -439,6 +479,12 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 | 처리 중인 환불이 있음 (자동 재시도를 기다리는 중 포함) | `409 REFUND_IN_PROGRESS` |
 | 결제 완료(`DONE`)가 아님 (이미 환불함 등) | `409 PAYMENT_ALREADY_PROCESSED` |
 | 환불 규정상 돌려줄 금액이 없음 (교육 기간 1/2 경과 후) | `400 REFUND_NOT_ALLOWED` |
+
+### 쿠폰 복원 (FR-EXT-03, 2026-12-07)
+
+- 쿠폰을 쓴 결제를 **전액 환불**(개강 전 환불, 폐강)하면 쿠폰을 복원해 다시 쓸 수 있다
+- **부분 환불**(개강 후 환불)은 쿠폰을 사용한 것으로 둔다
+- 환불액은 실제로 결제한 금액(얼리버드·쿠폰 할인 후)을 기준으로 계산한다
 
 ### 환불 재시도 (FR-RFD-05, 2026-12-04)
 
@@ -530,7 +576,9 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
     "minCapacity": 10,
     "reservedCount": 22,
     "remainingSeats": 8,
-    "price": 4200000
+    "price": 4200000,
+    "earlyBirdPrice": 3780000,
+    "earlyBirdEndAt": "2026-12-13T23:59:59"
   }
 ]
 ```
@@ -550,12 +598,15 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
   "endDate": "2027-10-01",
   "capacity": 30,
   "minCapacity": 10,
-  "price": 4200000
+  "price": 4200000,
+  "earlyBirdPrice": 3780000,
+  "earlyBirdEndAt": "2027-03-15T23:59:59"
 }
 ```
 
-- 모든 항목 필수. 새 기수는 `SCHEDULED`(모집 전), 찬 자리 0으로 시작한다.
-- 규칙: 모집 시작 < 모집 마감, 개강일 ≤ 종강일, 정원 ≥ 1, 1 ≤ 최소 개강 인원 ≤ 정원, 가격 ≥ 0 → 어기면 `400 INVALID_INPUT`
+- `earlyBirdPrice`, `earlyBirdEndAt`(얼리버드, FR-EXT-02)는 선택이고 둘 다 넣거나 둘 다 빼야 한다. 그 밖의 항목은 모두 필수. 새 기수는 `SCHEDULED`(모집 전), 찬 자리 0으로 시작한다.
+- 규칙: 모집 시작 < 모집 마감, 개강일 ≤ 종강일, 정원 ≥ 1, 1 ≤ 최소 개강 인원 ≤ 정원, 가격 ≥ 0, 0 < 얼리버드 가격 < 정가, 얼리버드 마감 > 모집 시작 → 어기면 `400 INVALID_INPUT`
+- 가격을 바꿔도 이미 결제 준비·승인된 결제의 금액은 그대로다
 - 같은 과정에 같은 기수 번호가 있으면 `409 DUPLICATE_COHORT_GENERATION`. 없는 과정은 `404 NOT_FOUND`
 - 수정: 상태와 찬 자리는 바뀌지 않는다. 기수의 과정(`courseId`)은 바꿀 수 없고, 정원을 찬 자리보다 줄일 수 없다 (`400 INVALID_INPUT`)
 - 응답: 등록 `201 Created`, 수정 `200 OK`. 본문은 기수 목록의 한 항목과 같다.
@@ -691,3 +742,64 @@ Set-Cookie: SESSION=<토큰>; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax
 - `weeklyRefundCount`: 이번 주 월요일 0시(서울 기준)부터 요청된 환불 수 (실패 포함)
 - `recruitingCohorts`: 모집 중 기수, 모집 마감이 빠른 순. `applicationCount`는 회원이 취소한 지원을 뺀 수
 - `recentPayments`: 최근 결제 5건, 형식은 결제·환불 현황의 `payments`와 같다
+
+## 관리자 쿠폰 (FR-EXT-03, A-06, 2026-12-07)
+
+- 관리자가 쿠폰 코드를 만들면 회원이 결제 화면(U-08)에서 코드를 입력해 쓴다
+- 한 회원은 같은 쿠폰을 한 번만, 모든 회원을 합쳐 총 수량까지 쓸 수 있다. 사용 여부는 결제 승인 때 정해진다 (위 "결제")
+- 이미 쓰인 쿠폰의 할인 값이 바뀌면 헷갈리므로 **수정은 없고 사용 중지만** 할 수 있다
+- 지금은 메모리 저장소라 서버가 뜰 때 시연용 쿠폰 4개(`DemoData`)를 넣는다: `WELCOME10`(10%, 로그인 화면에 안내), `CAREER300K`(30만원), 기간이 지난 `AUTUMN2026`, 사용 중지한 `TEST5000`
+
+### GET `/api/admin/coupons` 쿠폰 목록
+
+최근에 만든 순.
+
+```json
+[
+  {
+    "id": 1,
+    "code": "WELCOME10",
+    "name": "신규 회원 10% 할인",
+    "discountType": "RATE",
+    "discountValue": 10,
+    "validFrom": "2026-12-06T09:00:00",
+    "validUntil": "2027-03-06T09:00:00",
+    "totalQuantity": 100,
+    "usedCount": 1,
+    "status": "ACTIVE"
+  }
+]
+```
+
+- `usedCount`: 지금 쓰이고 있는 수 (복원된 사용은 빼고)
+- `status`: 저장하지 않고 지금 시각과 사용 수로 계산한다. `SCHEDULED`(사용 전) / `ACTIVE`(사용 중) / `SOLD_OUT`(소진) / `EXPIRED`(기간 만료) / `STOPPED`(사용 중지)
+
+### POST `/api/admin/coupons` 쿠폰 등록
+
+```json
+{
+  "code": "WELCOME10",
+  "name": "신규 회원 10% 할인",
+  "discountType": "RATE",
+  "discountValue": 10,
+  "validFrom": "2026-12-01T00:00:00",
+  "validUntil": "2026-12-31T23:59:59",
+  "totalQuantity": 100
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| code | 영문·숫자·`-`·`_` 4~20자. 소문자로 보내도 대문자로 저장한다 |
+| name | 50자 이하 |
+| discountType | `RATE`(정률) / `FIXED`(정액) |
+| discountValue | 정률이면 1~99(%), 정액이면 1 이상(원) |
+| validFrom, validUntil | 사용 기간. 시작과 마감 시각을 모두 포함한다. 시작 < 마감 |
+| totalQuantity | 1 이상 |
+
+- `201 Created`, 본문은 목록의 한 항목과 같다
+- 규칙을 어기면 `400 INVALID_INPUT`, 같은 코드가 있으면 `409 DUPLICATE_COUPON_CODE`
+
+### PATCH `/api/admin/coupons/{couponId}/deactivate` 사용 중지
+
+본문 없음. `200 OK`, 본문은 목록의 한 항목(`status`: `STOPPED`). 이미 이 쿠폰으로 결제한 건은 그대로다. 없는 쿠폰은 `404 NOT_FOUND`

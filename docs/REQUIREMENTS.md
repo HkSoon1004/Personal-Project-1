@@ -278,9 +278,9 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 
 | 테이블 | 주요 컬럼 |
 | --- | --- |
-| `coupon` | id, code(UK), discount_type, discount_value, valid_from, valid_until, total_quantity |
-| `member_coupon` | id, member_id, coupon_id, used_at, payment_id |
-| `price_policy` | id, cohort_id, name, price, start_at, end_at |
+| `coupon` | id, code(UK), name, discount_type, discount_value, valid_from, valid_until, total_quantity, is_active (2026-12-07 구현) |
+| `member_coupon` | id, member_id, coupon_id, used_at, payment_id, restored_at (2026-12-07 구현. 사용 기록, 복원되면 restored_at) |
+| `price_policy` | 하지 않음. 얼리버드는 기수당 한 구간으로 정해 `cohort`에 early_bird_price, early_bird_end_at 컬럼을 두었다 (2026-12-07) |
 | `info_session` | id, course_id, held_at, capacity, reserved_count |
 | `session_reservation` | id, info_session_id, member_id 또는 email, status |
 | `open_alert` | id, cohort_id, email, notified_at |
@@ -305,7 +305,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | GET | `/api/me/applications` | 내 지원 현황 | USER | FR-APP-04 |
 | GET | `/api/applications/{applicationId}` | 지원서 하나 (지원 완료 화면) | USER | FR-APP-04 |
 | DELETE | `/api/applications/{applicationId}` | 지원 취소 | USER | FR-APP-03 |
-| POST | `/api/applications/{applicationId}/payments` | 결제 준비(선점) | USER | FR-PAY-02 |
+| GET | `/api/applications/{applicationId}/payment-quote?couponCode=` | 결제 금액 미리 보기 (2차) | USER | FR-EXT-02, 03 |
+| POST | `/api/applications/{applicationId}/payments` | 결제 준비(선점). 본문에 쿠폰 코드(선택) | USER | FR-PAY-02 |
 | POST | `/api/payments/confirm` | 결제 승인 | USER | FR-PAY-04 |
 | POST | `/api/payments/{paymentId}/refunds` | 환불 요청 | USER | FR-RFD-01 |
 | GET | `/api/me/payments` | 결제·환불 내역 | USER | FR-APP-04 |
@@ -319,6 +320,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | GET | `/api/admin/dashboard` | 대시보드 요약 | ADMIN | FR-ADM-04 |
 | GET | `/api/admin/payments?cohortId=` | 결제·환불 현황 | ADMIN | FR-ADM-05 |
 | POST | `/api/admin/refunds/{refundId}/retry` | 실패한 환불 다시 시도 (2차) | ADMIN | FR-RFD-05 |
+| GET, POST | `/api/admin/coupons` | 쿠폰 목록·등록 (2차) | ADMIN | FR-EXT-03 |
+| PATCH | `/api/admin/coupons/{couponId}/deactivate` | 쿠폰 사용 중지 (2차) | ADMIN | FR-EXT-03 |
 
 ### 9.1 공통 에러 코드 (초안)
 
@@ -346,6 +349,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
 | `COHORT_CANCELED` | 409 | 폐강된 기수의 심사·결제 (2026-12-04 추가) |
 | `REFUND_IN_PROGRESS` | 409 | 처리 중인 환불(자동 재시도 대기 포함)이 있는 결제에 다시 환불 요청 (2026-12-04 추가. PG 환불 실패는 오류가 아니라 자동 재시도로 바뀌어 `REFUND_FAILED`는 없앰) |
 | `REFUND_NOT_ALLOWED` | 400 | 환불 불가 시점 |
+| `COUPON_NOT_AVAILABLE` | 400 | 쓸 수 없는 쿠폰 (없는 코드, 기간 아님·사용 중지, 이미 사용, 소진) (2026-12-07 추가) |
+| `DUPLICATE_COUPON_CODE` | 409 | 같은 쿠폰 코드가 이미 있음 (2026-12-07 추가) |
 
 ---
 
@@ -372,6 +377,8 @@ DB 구성, 테이블 작성 규칙(네이밍·타입·제약 이름), 마이그�
   - 프론트엔드는 Cloudflare Pages로 결정 (2026-11-30, 처음엔 Vercel이었으나 계정 정지로 변경)
   - 백엔드는 Render(Docker)로 끝까지 운영한다 (2026-12-01). Java 백엔드는 Cloudflare Pages·Vercel의 서버리스 함수로 실행할 수 없어 따로 배포한다
 - [x] 폐강·환불 재시도 세부 규칙 (2026-12-04): 폐강은 모집 마감 시각에 판단하고, 확정 인원 = 찬 자리 - 결제 중인 자리. 폐강 기수의 심사중·합격 지원서는 상태를 바꾸지 않고 심사·결제를 막는다(새 지원서 상태를 만들지 않음). 환불 재시도는 실패 후 5분 간격 최대 3번, 그 뒤 관리자 "처리 필요" + 수동 다시 시도. 토스 취소에 멱등 키(`Idempotency-Key`)를 보낸다
+- [x] 얼리버드·쿠폰 세부 규칙 (2026-12-07): 얼리버드는 기수당 한 구간(얼리버드 가격 + 마감 시각), 결제 준비 시각 기준. 금액은 정가 → 얼리버드 → 쿠폰 순서로 계산하고 정률은 원 단위 내림, 최소 결제 금액 100원은 남긴다. 쿠폰은 회원이 코드를 입력해 쓰고 1인 1회, 총 수량 제한. 쿠폰 사용은 결제 승인 직전에 기록하고(승인 실패·선점 만료면 쓰지 않은 것), 전액 환불(개강 전·폐강)이면 복원, 부분 환불은 복원하지 않는다. 쿠폰 관리(A-06)는 목록·등록·사용 중지만 (수정 없음)
+- [x] 마무리 범위 (2026-12-07): 일정상 2차는 폐강·환불 재시도와 얼리버드·쿠폰까지 하고, 실제 메일 발송과 모집 오픈 사전 알림(FR-NTF-02)은 하지 않는다 (메일은 서버 로그로 대신). DB 수업 뒤 이 프로젝트를 다시 다듬을 때 검토한다
 - [x] 2차 범위 (2026-12-04): Redis·k6 비교(FR-EXT-05)는 DB를 붙일 때, 설명회(FR-EXT-01, U-10)는 화면 디자인에서 뺐으므로 하지 않는다
 - [x] DB 도입 시점: 이번 프로젝트는 끝까지 DB 없이 메모리 저장소로 운영한다 (2026-12-04). 서버가 재시작하면 데이터가 사라지므로, 서버가 뜰 때마다 시연용 데이터(공개 데모 계정 `demo`, 데모 회원·지원서·결제·환불)를 넣는다. DB가 필요한 기능(Redis·k6 비교 FR-EXT-05 등)은 DB를 붙일 때 한다
 - [ ] 운영 DB 위치 (DB를 붙일 때): Render는 MySQL을 제공하지 않으므로 외부 MySQL 서비스(예: Aiven, TiDB Cloud)를 쓴다. 서비스는 DB 연결 시점에 정한다

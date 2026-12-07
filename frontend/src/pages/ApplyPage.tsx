@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { MAX_ANSWER_LENGTH, type ApplicationChannel, type CohortWithCourse } from "../api/applications";
 import { ApiError, errorMessage } from "../api/client";
+import CohortPrice from "../components/CohortPrice";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useCohort, useSubmitApplication } from "../hooks/useApplications";
 import { useAuth } from "../hooks/useAuth";
 import { CHANNELS, CHANNEL_LABEL } from "../utils/application";
-import { CATEGORY_LABEL, COHORT_STATUS_LABEL, formatDate, formatPrice } from "../utils/course";
+import { CATEGORY_LABEL, COHORT_STATUS_LABEL, formatDate } from "../utils/course";
 import { formatPhone } from "../utils/member";
 import NotFoundPage from "./NotFoundPage";
 
@@ -79,7 +80,7 @@ function CohortSummary({ data: { course, cohort } }: { data: CohortWithCourse })
       </div>
       <div className="flex flex-col md:items-end gap-xxs">
         <span className="font-caption text-caption text-ink-muted">수강료</span>
-        <span className="font-headline text-headline text-ink tabular-nums">{formatPrice(cohort.price)}</span>
+        <CohortPrice cohort={cohort} size="lg" />
       </div>
     </section>
   );

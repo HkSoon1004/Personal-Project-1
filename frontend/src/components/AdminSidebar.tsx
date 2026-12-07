@@ -11,6 +11,7 @@ const menus = [
   { to: "/admin/cohorts", label: "기수 관리" },
   { to: "/admin/applications", label: "지원자 심사", alsoActive: /^\/admin\/cohorts\/\d+\/applications$/ },
   { to: "/admin/payments", label: "결제·환불 관리" },
+  { to: "/admin/coupons", label: "쿠폰 관리" },
 ];
 
 const menuClass = (isActive: boolean) =>

@@ -149,7 +149,9 @@ erDiagram
 | capacity | INT | N | 정원 |
 | min_capacity | INT | N | 최소 개강 인원. 모집 마감 후 확정 인원이 이보다 적으면 폐강 배치가 `CANCELED`로 바꾼다 (FR-EXT-04) |
 | reserved_count | INT | N | 기본 `0`. 선점 중 + 결제 완료된 자리 수 (`db-design.md` 8장 참고) |
-| price | BIGINT | N | 가격 (원) |
+| price | BIGINT | N | 정가 (원) |
+| early_bird_price | BIGINT | Y | 얼리버드 가격 (원, FR-EXT-02). 없으면 NULL (2026-12-07) |
+| early_bird_end_at | DATETIME | Y | 얼리버드 마감 시각. 이 시각 전에 결제를 시작하면 얼리버드 가격. `early_bird_price`와 함께 NULL이거나 함께 값이 있다 |
 | status | VARCHAR(30) | N | 기본 `SCHEDULED`. `SCHEDULED` / `RECRUITING` / `CLOSED` / `IN_PROGRESS` / `FINISHED` / `CANCELED` |
 
 - 국비/자비 구분 컬럼(funding_type)은 두지 않는다. 커리어핏의 모든 과정은 국비지원(내일배움카드) 과정이다. (2026-12-02)
@@ -159,6 +161,8 @@ erDiagram
   - `0 < min_capacity <= capacity`
   - `recruit_start_at < recruit_end_at`, `start_date <= end_date`
   - `price >= 0`
+  - `(early_bird_price IS NULL) = (early_bird_end_at IS NULL)`, `0 < early_bird_price < price`, `early_bird_end_at > recruit_start_at`
+- 얼리버드는 기수당 한 구간만 둔다. 요구사항 초안의 `price_policy` 테이블(여러 가격 구간)은 만들지 않는다 (2026-12-07)
 
 ### 1.4 application (지원서)
 
@@ -196,6 +200,8 @@ erDiagram
 | reserved_until | DATETIME | N | 자리 선점 만료 시각 (준비 시각 + 10분) |
 | approved_at | DATETIME | Y | 승인 시각 |
 | fail_reason | VARCHAR(255) | Y | 실패 사유 (PG 오류 메시지 등) |
+| coupon_id | BIGINT | Y | 이 결제에 쓴 쿠폰. FK → coupon. `fk_payment_coupon` (2026-12-07) |
+| coupon_discount | BIGINT | N | 기본 `0`. 쿠폰 할인 금액. `amount`는 이 할인을 뺀 최종 금액이다 |
 
 - 결제 준비 시각은 `created_at`을 쓴다.
 - `EXPIRED`: 10분 안에 승인되지 않아 선점이 풀린 결제. 요구사항 초안의 상태 목록에 추가했다.
@@ -233,6 +239,38 @@ erDiagram
 - 로그아웃하면 행을 지운다. 만료된 행은 스케줄러가 지운다.
 - 인덱스: `idx_login_session_expires_at (expires_at)`: 만료 세션 정리
 
-## 2. 2차 테이블 (예정)
+## 2. 2차 테이블
 
-2차 착수 시 상세 설계를 추가한다. 현재 후보는 `REQUIREMENTS.md` 8.2를 참고한다.
+지금은 메모리 저장소로 구현했고(2026-12-07), DB를 붙일 때 아래대로 만든다. 나머지 후보(설명회, 사전 알림)는 `REQUIREMENTS.md` 8.2를 참고한다.
+
+### 2.1 coupon (쿠폰, FR-EXT-03)
+
+| 컬럼 | 타입 | NULL | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT AUTO_INCREMENT | N | PK |
+| code | VARCHAR(20) | N | 회원이 입력하는 코드. 대문자로 저장. `uk_coupon_code` |
+| name | VARCHAR(50) | N | 쿠폰 이름 |
+| discount_type | VARCHAR(10) | N | `FIXED`(정액) / `RATE`(정률) |
+| discount_value | BIGINT | N | 정액이면 원, 정률이면 % (1~99) |
+| valid_from | DATETIME | N | 사용 시작 (포함) |
+| valid_until | DATETIME | N | 사용 마감 (포함) |
+| total_quantity | INT | N | 모든 회원을 합쳐 쓸 수 있는 수 |
+| is_active | BOOLEAN | N | 기본 `TRUE`. 관리자가 사용 중지하면 `FALSE` |
+
+- 수정 API는 없다. 이미 쓰인 쿠폰의 할인 값이 바뀌지 않게 하기 위해서다 (사용 중지만 가능)
+- CHECK: `valid_from < valid_until`, `total_quantity >= 1`, 정률이면 `discount_value BETWEEN 1 AND 99`, 정액이면 `discount_value >= 1`
+
+### 2.2 member_coupon (쿠폰 사용 기록)
+
+| 컬럼 | 타입 | NULL | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT AUTO_INCREMENT | N | PK |
+| coupon_id | BIGINT | N | FK → coupon. `fk_member_coupon_coupon` |
+| member_id | BIGINT | N | FK → member. `fk_member_coupon_member` |
+| payment_id | BIGINT | N | FK → payment. 쿠폰을 쓴 결제. `fk_member_coupon_payment` |
+| used_at | DATETIME | N | 사용 시각 (결제 승인 직전) |
+| restored_at | DATETIME | Y | 복원 시각 (승인 실패, 전액 환불). 사용 중이면 NULL |
+
+- 1인 1회와 총 수량은 **복원되지 않은 기록**(`restored_at IS NULL`)만 센다. 그래서 복원된 회원은 다시 쓸 수 있다
+- 복원된 기록이 남아 같은 (coupon_id, member_id)가 여러 행일 수 있으므로 유니크 제약 대신, 사용 기록을 남길 때 쿠폰 행을 잠그고(`SELECT ... FOR UPDATE`) 센 뒤 INSERT 한다. 지금 메모리 저장소는 `synchronized`로 검사와 저장을 한 번에 한다
+- 인덱스: `idx_member_coupon_coupon_member (coupon_id, member_id)`, `idx_member_coupon_payment (payment_id)`

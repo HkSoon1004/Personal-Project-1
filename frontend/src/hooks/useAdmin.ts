@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changeCohortStatus,
   createCohort,
+  createCoupon,
   createCourse,
+  deactivateCoupon,
   fetchAdminCohorts,
+  fetchAdminCoupons,
   fetchAdminCourse,
   fetchAdminCourses,
   fetchAdminPayments,
@@ -14,6 +17,7 @@ import {
   updateCohort,
   updateCourse,
   type CohortInput,
+  type CouponInput,
   type CourseInput,
   type ReviewResult,
 } from "../api/admin";
@@ -119,4 +123,25 @@ export function useRetryRefund() {
 /** 대시보드 (A-01) */
 export function useDashboard() {
   return useQuery({ queryKey: ["admin", "dashboard"], queryFn: fetchDashboard, staleTime: 0 });
+}
+
+/** 쿠폰 목록 (A-06). 사용 수가 결제로 바뀌므로 항상 새로 받는다. */
+export function useAdminCoupons() {
+  return useQuery({ queryKey: ["admin", "coupons"], queryFn: fetchAdminCoupons, staleTime: 0 });
+}
+
+export function useCreateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CouponInput) => createCoupon(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "coupons"] }),
+  });
+}
+
+export function useDeactivateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (couponId: number) => deactivateCoupon(couponId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "coupons"] }),
+  });
 }

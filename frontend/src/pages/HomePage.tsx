@@ -5,7 +5,7 @@ import HomeIntro from "../components/HomeIntro";
 import type { CourseSummary } from "../api/courses";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useCourses } from "../hooks/useCourses";
-import { CATEGORY_LABEL, ddayLabel, formatDate, formatPrice } from "../utils/course";
+import { CATEGORY_LABEL, currentPrice, ddayLabel, formatDate, formatPrice } from "../utils/course";
 
 // 지금 모집 중인 기수: GET /api/courses에서 모집중 기수만 뽑아 마감이 가까운 순으로 보여 준다
 type Cohort = {
@@ -36,7 +36,7 @@ function recruitingCohorts(courses: CourseSummary[]): Cohort[] {
           dday: ddayLabel(cohort),
           left: cohort.remainingSeats,
           capacity: cohort.capacity,
-          price: formatPrice(cohort.price),
+          price: formatPrice(currentPrice(cohort)),
         })),
     )
     .sort((a, b) => a.recruitEndAt.localeCompare(b.recruitEndAt));

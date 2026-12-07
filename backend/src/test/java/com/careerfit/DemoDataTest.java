@@ -11,6 +11,8 @@ import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.service.CohortCancellationService;
+import com.careerfit.coupon.repository.InMemoryCouponRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.global.mail.LoggingMailer;
 import com.careerfit.payment.gateway.PaymentGateway;
@@ -57,10 +59,11 @@ class DemoDataTest {
     private final InMemoryApplicationRepository applications = new InMemoryApplicationRepository();
     private final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
     private final InMemoryRefundRepository refunds = new InMemoryRefundRepository();
+    private final InMemoryCouponRepository coupons = new InMemoryCouponRepository();
 
     private void load(LocalDateTime now) {
         SampleCohorts sampleCohorts = SampleData.load(courses, cohorts);
-        DemoData.load(sampleCohorts, members, applications, payments, refunds, cohorts, HASHER,
+        DemoData.load(sampleCohorts, members, applications, payments, refunds, cohorts, coupons, HASHER,
                 Clock.fixed(now.atZone(SEOUL).toInstant(), SEOUL));
     }
 
@@ -119,7 +122,8 @@ class DemoDataTest {
 
     private RefundService refundService(PaymentGateway gateway) {
         return new RefundService(payments, refunds, applications, cohorts, courses, members, gateway,
-                new PaymentNotifier(new LoggingMailer()), new RefundPolicy(), new KeyedLocks(),
+                new PaymentNotifier(new LoggingMailer()), new RefundPolicy(),
+                new CouponService(coupons, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL)), new KeyedLocks(),
                 Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     }
 

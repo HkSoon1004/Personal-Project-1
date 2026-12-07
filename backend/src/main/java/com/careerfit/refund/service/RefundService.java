@@ -6,6 +6,7 @@ import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.repository.CourseRepository;
 import com.careerfit.global.error.BusinessException;
 import com.careerfit.global.error.ErrorCode;
@@ -39,7 +40,7 @@ import org.slf4j.LoggerFactory;
  * 환불과 결제·환불 내역 (FR-RFD-01~04, FR-APP-04).
  *
  * 환불 순서: 환불액 계산(RefundPolicy) → 환불 기록 저장(REQUESTED) → PG 취소 → 환불 DONE, 결제 CANCELED(전액) 또는
- * PARTIAL_CANCELED(일부), 지원서 REFUNDED, 자리 반환 → 안내 메일.
+ * PARTIAL_CANCELED(일부), 지원서 REFUNDED, 자리 반환, 전액 환불이면 쿠폰 복원 → 안내 메일.
  * PG 취소가 실패하면 환불을 FAILED로 두고 5분 간격으로 최대 3번 자동으로 다시 시도한다 (FR-RFD-05, Refund 참고).
  * 같은 결제에 환불을 두 번 눌러도 PG 취소가 한 번만 되도록 결제·승인과 같은 지원서 단위 잠금(KeyedLocks) 안에서 한다.
  */
@@ -63,6 +64,7 @@ public class RefundService {
     private final PaymentGateway paymentGateway;
     private final PaymentNotifier notifier;
     private final RefundPolicy refundPolicy;
+    private final CouponService couponService;
     private final KeyedLocks applicationLocks;
     private final Clock clock;
 
@@ -70,7 +72,7 @@ public class RefundService {
                          ApplicationRepository applicationRepository, CohortRepository cohortRepository,
                          CourseRepository courseRepository, MemberRepository memberRepository,
                          PaymentGateway paymentGateway, PaymentNotifier notifier, RefundPolicy refundPolicy,
-                         KeyedLocks applicationLocks, Clock clock) {
+                         CouponService couponService, KeyedLocks applicationLocks, Clock clock) {
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
         this.applicationRepository = applicationRepository;
@@ -80,6 +82,7 @@ public class RefundService {
         this.paymentGateway = paymentGateway;
         this.notifier = notifier;
         this.refundPolicy = refundPolicy;
+        this.couponService = couponService;
         this.applicationLocks = applicationLocks;
         this.clock = clock;
     }
@@ -267,6 +270,10 @@ public class RefundService {
                 : payment.partialCancel(refund.getReason(), now);
         if (!paymentRepository.updateIfStatus(canceled, PaymentStatus.DONE)) {
             log.error("환불 후 결제 상태 저장 실패. 수동 확인 필요 (orderId {})", payment.getOrderId());
+        }
+        if (fullRefund) {
+            // 전액 환불(개강 전·폐강)이면 쿠폰을 다시 쓸 수 있게 복원한다. 부분 환불은 사용한 것으로 둔다 (2026-12-07 결정).
+            couponService.restore(payment.getId());
         }
         if (applicationRepository.updateIfStatus(application.refund(now), ApplicationStatus.CONFIRMED)) {
             cohortRepository.releaseSeat(cohort.getId());

@@ -10,6 +10,10 @@ import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
+import com.careerfit.coupon.domain.Coupon;
+import com.careerfit.coupon.domain.DiscountType;
+import com.careerfit.coupon.repository.InMemoryCouponRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
 import com.careerfit.course.repository.InMemoryCourseRepository;
@@ -56,6 +60,7 @@ class RefundServiceTest {
     private final InMemoryApplicationRepository applications = new InMemoryApplicationRepository();
     private final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
     private final InMemoryRefundRepository refunds = new InMemoryRefundRepository();
+    private final InMemoryCouponRepository coupons = new InMemoryCouponRepository();
     private final InMemoryMemberRepository members = new InMemoryMemberRepository();
     private final FakePaymentGateway gateway = new FakePaymentGateway();
     private final List<String> sentSubjects = new ArrayList<>();
@@ -86,7 +91,7 @@ class RefundServiceTest {
 
         service = new RefundService(payments, refunds, applications, cohorts, courses, members, gateway,
                 new PaymentNotifier((to, subject, body) -> sentSubjects.add(subject)), new RefundPolicy(),
-                new KeyedLocks(), clock);
+                new CouponService(coupons, clock), new KeyedLocks(), clock);
     }
 
     private MyPaymentResponse refund() {
@@ -338,5 +343,42 @@ class RefundServiceTest {
     @Test
     void 환불_사유가_너무_길면_INVALID_INPUT() {
         assertError(() -> new RefundRequest("가".repeat(256)), ErrorCode.INVALID_INPUT);
+    }
+    // ---- 쿠폰 복원 (FR-EXT-03, 2026-12-07 결정: 전액 환불만 복원) ----
+
+    private long couponUsedByThisPayment() {
+        Coupon coupon = coupons.save(Coupon.create("WELCOME10", "10% 할인", DiscountType.RATE, 10,
+                NOW.minusDays(1), NOW.plusDays(90), 100, NOW));
+        coupons.claim(coupon, memberId, paymentId, NOW);
+        return coupon.getId();
+    }
+
+    @Test
+    void 전액_환불하면_쿠폰이_복원된다() {
+        long couponId = couponUsedByThisPayment();
+
+        refund();
+
+        assertThat(coupons.hasActiveUse(couponId, memberId)).isFalse();
+    }
+
+    @Test
+    void 부분_환불은_쿠폰을_복원하지_않는다() {
+        long couponId = couponUsedByThisPayment();
+        clock.advance(Duration.between(NOW, START.atTime(9, 0))); // 개강일 당일: 2/3 환불
+
+        refund();
+
+        assertThat(coupons.hasActiveUse(couponId, memberId)).isTrue();
+    }
+
+    @Test
+    void PG_환불이_실패하면_쿠폰은_아직_복원하지_않는다() {
+        long couponId = couponUsedByThisPayment();
+        gateway.failNextCancel(PG_DOWN);
+
+        refund();
+
+        assertThat(coupons.hasActiveUse(couponId, memberId)).isTrue();
     }
 }

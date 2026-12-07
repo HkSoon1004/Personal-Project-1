@@ -6,6 +6,8 @@ import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
+import com.careerfit.coupon.domain.Coupon;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.repository.CourseRepository;
 import com.careerfit.global.error.BusinessException;
@@ -13,8 +15,11 @@ import com.careerfit.global.error.ErrorCode;
 import com.careerfit.global.lock.KeyedLocks;
 import com.careerfit.member.repository.MemberRepository;
 import com.careerfit.payment.domain.Payment;
+import com.careerfit.payment.domain.PaymentPrice;
 import com.careerfit.payment.domain.PaymentStatus;
 import com.careerfit.payment.dto.PaymentConfirmRequest;
+import com.careerfit.payment.dto.PaymentPrepareRequest;
+import com.careerfit.payment.dto.PaymentQuoteResponse;
 import com.careerfit.payment.dto.PaymentReadyResponse;
 import com.careerfit.payment.dto.PaymentResponse;
 import com.careerfit.payment.gateway.PaymentGateway;
@@ -53,6 +58,7 @@ public class PaymentService {
     private final MemberRepository memberRepository;
     private final PaymentGateway paymentGateway;
     private final PaymentNotifier notifier;
+    private final CouponService couponService;
     private final Clock clock;
 
     /** 지원서 id별 잠금. 환불(RefundService)과 같은 객체를 함께 쓴다. */
@@ -61,7 +67,8 @@ public class PaymentService {
     public PaymentService(PaymentRepository paymentRepository, ApplicationRepository applicationRepository,
                           CohortRepository cohortRepository, CourseRepository courseRepository,
                           MemberRepository memberRepository, PaymentGateway paymentGateway,
-                          PaymentNotifier notifier, KeyedLocks applicationLocks, Clock clock) {
+                          PaymentNotifier notifier, CouponService couponService, KeyedLocks applicationLocks,
+                          Clock clock) {
         this.paymentRepository = paymentRepository;
         this.applicationRepository = applicationRepository;
         this.cohortRepository = cohortRepository;
@@ -69,8 +76,25 @@ public class PaymentService {
         this.memberRepository = memberRepository;
         this.paymentGateway = paymentGateway;
         this.notifier = notifier;
+        this.couponService = couponService;
         this.applicationLocks = applicationLocks;
         this.clock = clock;
+    }
+
+    /**
+     * 결제 금액 미리 보기 (U-08 금액 요약, FR-EXT-02·03). 정가 → 얼리버드 → 쿠폰 순서로 계산한다.
+     * 쿠폰 코드를 쓸 수 없으면 400 COUPON_NOT_AVAILABLE과 이유. 자리를 잡거나 쿠폰을 쓰지는 않는다.
+     */
+    public PaymentQuoteResponse quote(long memberId, long applicationId, String couponCode) {
+        CohortApplication application = findOwnApplication(memberId, applicationId);
+        Cohort cohort = cohortRepository.findById(application.getCohortId()).orElseThrow();
+        Coupon coupon = findCoupon(new PaymentPrepareRequest(couponCode), memberId);
+        return PaymentQuoteResponse.of(PaymentPrice.of(cohort, coupon, now()), cohort.getEarlyBirdEndAt(), coupon);
+    }
+
+    /** 쿠폰 없이 결제 준비 */
+    public PaymentReadyResponse prepare(long memberId, long applicationId) {
+        return prepare(memberId, applicationId, PaymentPrepareRequest.NO_COUPON);
     }
 
     /**
@@ -79,10 +103,12 @@ public class PaymentService {
      *   <li>남의 지원서면 403 FORBIDDEN, 합격(ACCEPTED)이 아니면 400 INVALID_APPLICATION_STATUS</li>
      *   <li>결제 기한이 지났으면 400 PAYMENT_DEADLINE_PASSED</li>
      *   <li>남은 자리가 없으면 409 COHORT_FULL. 지원서는 ACCEPTED로 남는다</li>
+     *   <li>쿠폰을 쓸 수 없으면 400 COUPON_NOT_AVAILABLE</li>
      * </ul>
+     * 금액은 이 시각의 가격(얼리버드)과 쿠폰으로 정한다 (FR-EXT-02, 03). 쿠폰 사용 기록은 승인 직전에 남긴다.
      * 이미 선점 중인 결제가 있으면(결제창을 닫고 다시 누른 경우) 자리를 새로 잡지 않고 그 자리를 새 결제로 넘긴다.
      */
-    public PaymentReadyResponse prepare(long memberId, long applicationId) {
+    public PaymentReadyResponse prepare(long memberId, long applicationId, PaymentPrepareRequest request) {
         return applicationLocks.withLock(applicationId, () -> {
             CohortApplication application = findOwnApplication(memberId, applicationId);
             if (application.getStatus() != ApplicationStatus.ACCEPTED) {
@@ -97,7 +123,9 @@ public class PaymentService {
             if (cohort.getStatus() == CohortStatus.CANCELED) {
                 throw new BusinessException(ErrorCode.COHORT_CANCELED);
             }
-            if (cohort.getPrice() <= 0) {
+            Coupon coupon = findCoupon(request, memberId);
+            PaymentPrice price = PaymentPrice.of(cohort, coupon, now);
+            if (price.regularPrice() <= 0) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "결제할 금액이 없는 기수입니다.");
             }
 
@@ -119,7 +147,8 @@ public class PaymentService {
             }
 
             Payment payment = paymentRepository.save(
-                    Payment.ready(applicationId, newOrderId(), cohort.getPrice(), now));
+                    Payment.ready(applicationId, newOrderId(), price.amount(),
+                            coupon == null ? null : coupon.getId(), price.couponDiscount(), now));
             return PaymentReadyResponse.of(payment, orderName(cohort));
         });
     }
@@ -171,6 +200,16 @@ public class PaymentService {
                 throw new BusinessException(ErrorCode.COHORT_CANCELED);
             }
 
+            if (payment.getCouponId() != null
+                    && !couponService.use(payment.getCouponId(), application.getMemberId(), payment.getId())) {
+                // 결제창을 연 사이에 쿠폰이 모두 쓰였거나, 같은 쿠폰을 다른 결제에서 먼저 썼다. PG 승인 전이라 돈은 빠져나가지 않았다.
+                if (paymentRepository.updateIfStatus(payment.fail("쿠폰 사용 불가", now()), PaymentStatus.READY)) {
+                    cohortRepository.releaseSeat(cohort.getId());
+                }
+                throw new BusinessException(ErrorCode.COUPON_NOT_AVAILABLE,
+                        "쿠폰이 모두 소진되었거나 이미 사용되어 결제하지 못했습니다. 다시 결제해 주세요.");
+            }
+
             PgApproval approval = approveAtGateway(payment, request.paymentKey(), cohort.getId());
             return saveApproval(payment, application, cohort, approval);
         });
@@ -189,6 +228,7 @@ public class PaymentService {
             if (paymentRepository.updateIfStatus(payment.fail(e.getMessage(), now()), PaymentStatus.READY)) {
                 cohortRepository.releaseSeat(cohortId);
             }
+            couponService.restore(payment.getId());
             throw new BusinessException(ErrorCode.PAYMENT_FAILED, e.getMessage());
         }
     }
@@ -211,6 +251,7 @@ public class PaymentService {
         if (!paymentRepository.updateIfStatus(done, PaymentStatus.READY)) {
             log.warn("승인 중에 선점이 만료됨. PG 결제를 취소한다 (orderId {})", ready.getOrderId());
             cancelAtGatewayQuietly(approval.paymentKey(), "결제 시간 초과");
+            couponService.restore(ready.getId());
             throw new BusinessException(ErrorCode.PAYMENT_RESERVATION_EXPIRED);
         }
 
@@ -226,6 +267,7 @@ public class PaymentService {
             log.error("PG 승인 후 수강 확정을 저장하지 못함. PG 결제를 취소한다 (orderId {})", ready.getOrderId());
             cancelAtGatewayQuietly(approval.paymentKey(), "결제 처리 중 서버 오류");
             rollBack(done, cohort.getId());
+            couponService.restore(done.getId());
             throw new BusinessException(ErrorCode.PAYMENT_FAILED,
                     "결제를 처리하지 못해 결제를 취소했습니다. 잠시 후 다시 시도해 주세요.");
         }
@@ -302,6 +344,11 @@ public class PaymentService {
         cohortRepository.releaseSeat(cohortId);
         log.info("결제 선점 만료 (orderId {})", payment.getOrderId());
         return true;
+    }
+
+    /** 요청에 쿠폰 코드가 있으면 지금 쓸 수 있는 쿠폰, 없으면 null */
+    private Coupon findCoupon(PaymentPrepareRequest request, long memberId) {
+        return request.hasCoupon() ? couponService.findUsable(request.couponCode(), memberId) : null;
     }
 
     private Optional<Payment> findReadyPayment(long applicationId) {

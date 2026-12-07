@@ -41,7 +41,7 @@ public class AdminCohortService {
         Course course = findCourse(request.courseId());
         Cohort cohort = Cohort.register(course.getId(), request.generation(), request.recruitStartAt(),
                 request.recruitEndAt(), request.startDate(), request.endDate(), request.capacity(),
-                request.minCapacity(), request.price());
+                request.minCapacity(), request.price(), request.earlyBirdPrice(), request.earlyBirdEndAt());
         return AdminCohortResponse.of(cohortRepository.save(cohort), course.getTitle());
     }
 
@@ -53,7 +53,7 @@ public class AdminCohortService {
         }
         Cohort changed = cohort.changeDetails(request.generation(), request.recruitStartAt(),
                 request.recruitEndAt(), request.startDate(), request.endDate(), request.capacity(),
-                request.minCapacity(), request.price());
+                request.minCapacity(), request.price(), request.earlyBirdPrice(), request.earlyBirdEndAt());
         return toResponse(cohortRepository.update(changed));
     }
 

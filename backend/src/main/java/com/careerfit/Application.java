@@ -33,6 +33,10 @@ import com.careerfit.cohort.repository.CohortRepository;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
 import com.careerfit.cohort.service.AdminCohortService;
 import com.careerfit.cohort.service.CohortCancellationService;
+import com.careerfit.coupon.controller.AdminCouponController;
+import com.careerfit.coupon.repository.CouponRepository;
+import com.careerfit.coupon.repository.InMemoryCouponRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.controller.AdminCourseController;
 import com.careerfit.course.controller.CourseController;
 import com.careerfit.course.repository.CourseRepository;
@@ -108,6 +112,7 @@ public final class Application {
         ApplicationRepository applicationRepository = new InMemoryApplicationRepository();
         PaymentRepository paymentRepository = new InMemoryPaymentRepository();
         RefundRepository refundRepository = new InMemoryRefundRepository();
+        CouponRepository couponRepository = new InMemoryCouponRepository();
         SampleData.SampleCohorts sampleCohorts = SampleData.load(courseRepository, cohortRepository);
 
         // 서비스
@@ -125,13 +130,14 @@ public final class Application {
                 cohortRepository, courseRepository, memberRepository, applicationNotifier, clock);
         // 같은 지원서의 결제·환불이 동시에 실행되지 않게 결제와 환불이 같은 잠금을 쓴다.
         KeyedLocks applicationLocks = new KeyedLocks();
+        CouponService couponService = new CouponService(couponRepository, clock);
         PaymentNotifier paymentNotifier = new PaymentNotifier(mailer);
         PaymentService paymentService = new PaymentService(paymentRepository, applicationRepository,
                 cohortRepository, courseRepository, memberRepository, paymentGateway,
-                paymentNotifier, applicationLocks, clock);
+                paymentNotifier, couponService, applicationLocks, clock);
         RefundService refundService = new RefundService(paymentRepository, refundRepository, applicationRepository,
                 cohortRepository, courseRepository, memberRepository, paymentGateway, paymentNotifier,
-                new RefundPolicy(), applicationLocks, clock);
+                new RefundPolicy(), couponService, applicationLocks, clock);
         AdminPaymentService adminPaymentService = new AdminPaymentService(paymentRepository, refundRepository,
                 applicationRepository, cohortRepository, courseRepository, memberRepository);
         DashboardService dashboardService = new DashboardService(cohortRepository, courseRepository,
@@ -144,7 +150,7 @@ public final class Application {
         createAdmin(config, memberService);
         if (config.demoData()) {
             DemoData.load(sampleCohorts, memberRepository, applicationRepository, paymentRepository,
-                    refundRepository, cohortRepository, passwordHasher, clock);
+                    refundRepository, cohortRepository, couponRepository, passwordHasher, clock);
             log.info("시연용 데이터 생성: 공개 데모 계정 {}, 데모 회원 6명", DemoData.DEMO_LOGIN_ID);
         }
 
@@ -163,6 +169,7 @@ public final class Application {
         new RefundController(refundService).registerRoutes(router);
         new AdminPaymentController(adminPaymentService, refundService).registerRoutes(router);
         new DashboardController(dashboardService).registerRoutes(router);
+        new AdminCouponController(couponService).registerRoutes(router);
 
         ApiServer server = new ApiServer(config.port(), new ApiHttpHandler(router, authService, objectMapper));
         scheduleExpiredSessionCleanup(server, authService);

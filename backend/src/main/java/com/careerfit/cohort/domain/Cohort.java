@@ -25,13 +25,17 @@ public class Cohort {
     private final int minCapacity;
     /** 선점 중 + 결제 완료된 자리 수 (db-design.md 8장) */
     private final int reservedCount;
-    /** 가격 (원) */
+    /** 정가 (원) */
     private final long price;
+    /** 얼리버드 가격 (원, FR-EXT-02). 없으면 null. 있으면 정가보다 싸다 */
+    private final Long earlyBirdPrice;
+    /** 얼리버드 마감 시각. 이 시각 전에 결제를 시작하면 얼리버드 가격이다. earlyBirdPrice와 함께 있거나 함께 없다 */
+    private final LocalDateTime earlyBirdEndAt;
     private final CohortStatus status;
 
     private Cohort(Long id, long courseId, int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
                    LocalDate startDate, LocalDate endDate, int capacity, int minCapacity, int reservedCount,
-                   long price, CohortStatus status) {
+                   long price, Long earlyBirdPrice, LocalDateTime earlyBirdEndAt, CohortStatus status) {
         this.id = id;
         this.courseId = courseId;
         this.generation = generation;
@@ -43,20 +47,33 @@ public class Cohort {
         this.minCapacity = minCapacity;
         this.reservedCount = reservedCount;
         this.price = price;
+        this.earlyBirdPrice = earlyBirdPrice;
+        this.earlyBirdEndAt = earlyBirdEndAt;
         this.status = status;
+    }
+
+    /** 새 기수 (얼리버드 없음) */
+    public static Cohort register(long courseId, int generation, LocalDateTime recruitStartAt,
+                                  LocalDateTime recruitEndAt, LocalDate startDate, LocalDate endDate,
+                                  int capacity, int minCapacity, long price) {
+        return register(courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity,
+                minCapacity, price, null, null);
     }
 
     /** 새 기수. 아직 아무도 자리를 잡지 않았고(reservedCount 0), 상태는 모집 전(SCHEDULED)이다. */
     public static Cohort register(long courseId, int generation, LocalDateTime recruitStartAt,
                                   LocalDateTime recruitEndAt, LocalDate startDate, LocalDate endDate,
-                                  int capacity, int minCapacity, long price) {
-        validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price);
+                                  int capacity, int minCapacity, long price,
+                                  Long earlyBirdPrice, LocalDateTime earlyBirdEndAt) {
+        validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price,
+                earlyBirdPrice, earlyBirdEndAt);
         return new Cohort(null, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, 0, price, CohortStatus.SCHEDULED);
+                capacity, minCapacity, 0, price, earlyBirdPrice, earlyBirdEndAt, CohortStatus.SCHEDULED);
     }
 
     private static void validate(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
-                                 LocalDate startDate, LocalDate endDate, int capacity, int minCapacity, long price) {
+                                 LocalDate startDate, LocalDate endDate, int capacity, int minCapacity, long price,
+                                 Long earlyBirdPrice, LocalDateTime earlyBirdEndAt) {
         if (generation <= 0) {
             throw invalid("기수 번호는 1 이상이어야 합니다.");
         }
@@ -75,6 +92,17 @@ public class Cohort {
         if (price < 0) {
             throw invalid("가격은 0원 이상이어야 합니다.");
         }
+        if ((earlyBirdPrice == null) != (earlyBirdEndAt == null)) {
+            throw invalid("얼리버드 가격과 얼리버드 마감 시각은 함께 입력해 주세요.");
+        }
+        if (earlyBirdPrice != null) {
+            if (earlyBirdPrice <= 0 || earlyBirdPrice >= price) {
+                throw invalid("얼리버드 가격은 0원보다 크고 정가보다 낮아야 합니다.");
+            }
+            if (!earlyBirdEndAt.isAfter(recruitStartAt)) {
+                throw invalid("얼리버드 마감은 모집 시작보다 뒤여야 합니다.");
+            }
+        }
     }
 
     private static BusinessException invalid(String message) {
@@ -84,22 +112,32 @@ public class Cohort {
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Cohort withId(long id) {
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, status);
+                capacity, minCapacity, reservedCount, price, earlyBirdPrice, earlyBirdEndAt, status);
+    }
+
+    /** 관리자 수정 (얼리버드 없음) */
+    public Cohort changeDetails(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
+                                LocalDate startDate, LocalDate endDate, int capacity, int minCapacity,
+                                long price) {
+        return changeDetails(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity,
+                price, null, null);
     }
 
     /**
      * 관리자 수정: 기간·정원·가격 등을 바꾼 새 기수를 돌려준다. 과정, 상태, 찬 자리 수는 그대로다.
      * 이미 찬 자리보다 정원을 줄일 수는 없다 (DB의 reserved_count <= capacity 제약).
+     * 가격을 바꿔도 이미 결제 준비·승인된 결제의 금액은 그대로다 (결제 금액은 결제 준비 때 정해진다).
      */
     public Cohort changeDetails(int generation, LocalDateTime recruitStartAt, LocalDateTime recruitEndAt,
                                 LocalDate startDate, LocalDate endDate, int capacity, int minCapacity,
-                                long price) {
-        validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price);
+                                long price, Long earlyBirdPrice, LocalDateTime earlyBirdEndAt) {
+        validate(generation, recruitStartAt, recruitEndAt, startDate, endDate, capacity, minCapacity, price,
+                earlyBirdPrice, earlyBirdEndAt);
         if (capacity < reservedCount) {
             throw invalid("정원은 이미 찬 자리(" + reservedCount + "명)보다 적을 수 없습니다.");
         }
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, status);
+                capacity, minCapacity, reservedCount, price, earlyBirdPrice, earlyBirdEndAt, status);
     }
 
     /**
@@ -112,8 +150,7 @@ public class Cohort {
             throw new BusinessException(ErrorCode.INVALID_COHORT_STATUS,
                     status + "에서 " + target + "(으)로 바꿀 수 없습니다.");
         }
-        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, target);
+        return withStatus(target);
     }
 
     /** 지금 상태에서 바꿀 수 있는 다음 상태. 더 갈 곳이 없으면 null */
@@ -148,8 +185,7 @@ public class Cohort {
         if (status != CohortStatus.RECRUITING && status != CohortStatus.CLOSED) {
             throw new BusinessException(ErrorCode.INVALID_COHORT_STATUS, status + "인 기수는 폐강할 수 없습니다.");
         }
-        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, CohortStatus.CANCELED);
+        return withStatus(CohortStatus.CANCELED);
     }
 
     /**
@@ -161,7 +197,7 @@ public class Cohort {
             throw invalid("찬 자리는 0 이상, 정원 이하여야 합니다.");
         }
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, status);
+                capacity, minCapacity, reservedCount, price, earlyBirdPrice, earlyBirdEndAt, status);
     }
 
     /**
@@ -198,12 +234,27 @@ public class Cohort {
 
     private Cohort withReservedCount(int reservedCount) {
         return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
-                capacity, minCapacity, reservedCount, price, status);
+                capacity, minCapacity, reservedCount, price, earlyBirdPrice, earlyBirdEndAt, status);
+    }
+
+    private Cohort withStatus(CohortStatus status) {
+        return new Cohort(id, courseId, generation, recruitStartAt, recruitEndAt, startDate, endDate,
+                capacity, minCapacity, reservedCount, price, earlyBirdPrice, earlyBirdEndAt, status);
     }
 
     /** 남은 자리 = 정원 - (선점 중 + 결제 완료) */
     public int remainingSeats() {
         return capacity - reservedCount;
+    }
+
+    /** 지금 얼리버드 기간인지. 마감 시각 정각부터는 정가다. */
+    public boolean isEarlyBird(LocalDateTime now) {
+        return earlyBirdPrice != null && now.isBefore(earlyBirdEndAt);
+    }
+
+    /** 지금 결제하면 적용되는 수강료 (FR-EXT-02): 얼리버드 기간이면 얼리버드 가격, 아니면 정가. 쿠폰 할인 전이다. */
+    public long priceAt(LocalDateTime now) {
+        return isEarlyBird(now) ? earlyBirdPrice : price;
     }
 
     public Long getId() {
@@ -248,6 +299,14 @@ public class Cohort {
 
     public long getPrice() {
         return price;
+    }
+
+    public Long getEarlyBirdPrice() {
+        return earlyBirdPrice;
+    }
+
+    public LocalDateTime getEarlyBirdEndAt() {
+        return earlyBirdEndAt;
     }
 
     public CohortStatus getStatus() {

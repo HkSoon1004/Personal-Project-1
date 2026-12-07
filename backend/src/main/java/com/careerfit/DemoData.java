@@ -8,6 +8,9 @@ import com.careerfit.application.repository.ApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.CohortRepository;
+import com.careerfit.coupon.domain.Coupon;
+import com.careerfit.coupon.domain.DiscountType;
+import com.careerfit.coupon.repository.CouponRepository;
 import com.careerfit.global.auth.PasswordHasher;
 import com.careerfit.member.domain.Member;
 import com.careerfit.member.repository.MemberRepository;
@@ -36,6 +39,8 @@ import java.util.UUID;
  *       (데모 결제 키는 DemoPaymentGateway가 토스를 부르지 않고 환불 성공으로 처리한다)</li>
  *   <li><b>폐강 시연</b>: 모집이 어제 끝났는데 확정 인원(3명)이 최소 인원(8명)보다 적은 PM 5기.
  *       서버가 뜨고 첫 스케줄러 실행(5초 뒤)에서 폐강 배치가 폐강하고 3명을 전액 환불한다. 공개 데모 계정도 이 3명에 들어 있다.</li>
+ *   <li><b>쿠폰</b> (FR-EXT-03): 결제 화면에서 바로 써 볼 수 있는 WELCOME10(10% 할인, 로그인 화면에 안내)과
+ *       정액 쿠폰, 관리자 화면에서 상태를 보여 줄 기간 지난 쿠폰·사용 중지한 쿠폰.</li>
  *   <li><b>환불 재시도 시연</b>: 자동 재시도 3번이 모두 실패한 환불 한 건. 관리자 결제·환불 현황에 "처리 필요"로 보이고,
  *       "다시 시도"를 누르면 데모 결제라 성공한다.</li>
  * </ul>
@@ -49,6 +54,8 @@ final class DemoData {
     /** 공개 데모 계정. 로그인 화면(LoginPage)과 docs/deploy.md에 같은 값을 적어 둔다. */
     static final String DEMO_LOGIN_ID = "demo";
     static final String DEMO_PASSWORD = "demo1234!";
+    /** 결제 화면에서 써 볼 수 있는 쿠폰 코드. 로그인 화면(LoginPage)에 함께 안내한다. */
+    static final String DEMO_COUPON_CODE = "WELCOME10";
 
     /** 데모 결제의 결제 키 앞부분. 토스가 만든 실제 결제 키는 이렇게 시작하지 않는다 */
     private static final String DEMO_PAYMENT_KEY_PREFIX = "demo_";
@@ -63,17 +70,20 @@ final class DemoData {
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
     private final CohortRepository cohortRepository;
+    private final CouponRepository couponRepository;
     private final PasswordHasher passwordHasher;
     private final LocalDateTime now;
 
     private DemoData(MemberRepository memberRepository, ApplicationRepository applicationRepository,
                      PaymentRepository paymentRepository, RefundRepository refundRepository,
-                     CohortRepository cohortRepository, PasswordHasher passwordHasher, Clock clock) {
+                     CohortRepository cohortRepository, CouponRepository couponRepository,
+                     PasswordHasher passwordHasher, Clock clock) {
         this.memberRepository = memberRepository;
         this.applicationRepository = applicationRepository;
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
         this.cohortRepository = cohortRepository;
+        this.couponRepository = couponRepository;
         this.passwordHasher = passwordHasher;
         this.now = LocalDateTime.now(clock);
     }
@@ -81,12 +91,14 @@ final class DemoData {
     static void load(SampleCohorts cohorts, MemberRepository memberRepository,
                      ApplicationRepository applicationRepository, PaymentRepository paymentRepository,
                      RefundRepository refundRepository, CohortRepository cohortRepository,
-                     PasswordHasher passwordHasher, Clock clock) {
+                     CouponRepository couponRepository, PasswordHasher passwordHasher, Clock clock) {
         new DemoData(memberRepository, applicationRepository, paymentRepository, refundRepository,
-                cohortRepository, passwordHasher, clock).load(cohorts);
+                cohortRepository, couponRepository, passwordHasher, clock).load(cohorts);
     }
 
     private void load(SampleCohorts c) {
+        coupons();
+
         // 공개 데모 계정: 백엔드 12기 합격(결제 기한 약 70시간 남음), 프론트엔드 9기 심사중, Next.js 8기 불합격
         long demo = member(DEMO_LOGIN_ID, passwordHasher.hash(DEMO_PASSWORD), "체험회원", "01000000000");
         accepted(demo, c.backend12(), 3, 0);
@@ -136,6 +148,21 @@ final class DemoData {
                         25, 8, 3_400_000)
                 .withSampleState(CohortStatus.CLOSED, 3);
         return cohortRepository.save(cohort).getId();
+    }
+
+    /** 쿠폰: 모집 기간 동안 쓸 수 있는 두 장 + 관리자 화면 상태 시연용 두 장 */
+    private void coupons() {
+        LocalDateTime start = now.minusDays(1).withNano(0);
+        LocalDateTime end = now.plusDays(90).withNano(0);
+        couponRepository.save(Coupon.create(DEMO_COUPON_CODE, "신규 회원 10% 할인", DiscountType.RATE, 10,
+                start, end, 100, now));
+        couponRepository.save(Coupon.create("CAREER300K", "수강 확정 응원 30만원 할인", DiscountType.FIXED, 300_000,
+                start, end, 20, now));
+        couponRepository.save(Coupon.create("AUTUMN2026", "가을 특별 5% 할인", DiscountType.RATE, 5,
+                now.minusDays(60).withNano(0), now.minusDays(30).withNano(0), 50, now));
+        Coupon stopped = couponRepository.save(Coupon.create("TEST5000", "내부 테스트 5천원 할인", DiscountType.FIXED,
+                5_000, start, end, 10, now));
+        couponRepository.update(stopped.deactivate());
     }
 
     private long member(String loginId, String passwordHash, String name, String phone) {

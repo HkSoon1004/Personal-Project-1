@@ -10,6 +10,8 @@ import com.careerfit.application.service.ApplicationNotifier;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
+import com.careerfit.coupon.repository.InMemoryCouponRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
 import com.careerfit.course.repository.InMemoryCourseRepository;
@@ -66,7 +68,8 @@ class CohortCancellationServiceTest {
                 List.of(), List.of(), List.of(), "대상", List.of(), true)).getId();
         Mailer mailer = (to, subject, body) -> mails.add(to + " " + subject);
         RefundService refundService = new RefundService(payments, refunds, applications, cohorts, courses, members,
-                gateway, new PaymentNotifier(mailer), new RefundPolicy(), new KeyedLocks(), clock);
+                gateway, new PaymentNotifier(mailer), new RefundPolicy(),
+                new CouponService(new InMemoryCouponRepository(), clock), new KeyedLocks(), clock);
         service = new CohortCancellationService(cohorts, courses, applications, payments, members, refundService,
                 new ApplicationNotifier(mailer), clock);
     }

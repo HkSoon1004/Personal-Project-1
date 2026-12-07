@@ -41,9 +41,33 @@ export type PaymentConfirmInput = {
   amount: number;
 };
 
-/** 결제 준비: 자리를 10분 동안 선점하고 주문 번호·금액을 받는다. */
-export function preparePayment(applicationId: number) {
-  return apiFetch<PaymentReady>(`/api/applications/${applicationId}/payments`, { method: "POST" });
+/** 결제 금액 미리 보기: 정가 → 얼리버드 → 쿠폰 순서로 계산한 금액 (FR-EXT-02, 03) */
+export type PaymentQuote = {
+  regularPrice: number;
+  /** 얼리버드 할인. 얼리버드 기간이 아니면 0 */
+  earlyBirdDiscount: number;
+  /** 얼리버드 기간이면 마감 시각 */
+  earlyBirdEndAt: string | null;
+  /** 적용한 쿠폰 코드 (대문자). 쿠폰이 없으면 null */
+  couponCode: string | null;
+  couponName: string | null;
+  couponDiscount: number;
+  /** 최종 결제 금액 */
+  amount: number;
+};
+
+/** 결제 금액 미리 보기. 쓸 수 없는 쿠폰이면 400 COUPON_NOT_AVAILABLE과 이유가 온다. */
+export function fetchPaymentQuote(applicationId: number, couponCode: string | null) {
+  const query = couponCode ? `?couponCode=${encodeURIComponent(couponCode)}` : "";
+  return apiFetch<PaymentQuote>(`/api/applications/${applicationId}/payment-quote${query}`);
+}
+
+/** 결제 준비: 자리를 10분 동안 선점하고 주문 번호·금액을 받는다. 금액은 서버가 쿠폰까지 계산해 정한다. */
+export function preparePayment({ applicationId, couponCode }: { applicationId: number; couponCode: string | null }) {
+  return apiFetch<PaymentReady>(`/api/applications/${applicationId}/payments`, {
+    method: "POST",
+    body: { couponCode },
+  });
 }
 
 /** 결제 승인: 서버가 금액을 확인하고 토스 승인을 호출한다. 같은 요청을 다시 보내도 결과는 같다. */

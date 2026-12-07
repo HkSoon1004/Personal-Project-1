@@ -18,7 +18,10 @@ public record CohortResponse(
         LocalDate endDate,
         int capacity,
         int remainingSeats,
-        long price
+        long price,
+        /** 얼리버드 가격. 없으면 null. 화면은 마감 시각이 지나지 않았을 때만 보여 준다 */
+        Long earlyBirdPrice,
+        LocalDateTime earlyBirdEndAt
 ) {
 
     public static CohortResponse from(Cohort cohort) {
@@ -32,7 +35,9 @@ public record CohortResponse(
                 cohort.getEndDate(),
                 cohort.getCapacity(),
                 cohort.remainingSeats(),
-                cohort.getPrice()
+                cohort.getPrice(),
+                cohort.getEarlyBirdPrice(),
+                cohort.getEarlyBirdEndAt()
         );
     }
 }

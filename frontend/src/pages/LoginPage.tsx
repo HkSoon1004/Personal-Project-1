@@ -11,6 +11,8 @@ const inputClass =
 /** 공개 데모 계정 (백엔드 DemoData.DEMO_LOGIN_ID / DEMO_PASSWORD와 같은 값). 비밀 값이 아니라 일부러 공개하는 값이다. */
 const DEMO_LOGIN_ID = "demo";
 const DEMO_PASSWORD = "demo1234!";
+/** 결제 화면에서 써 볼 수 있는 쿠폰 (백엔드 DemoData.DEMO_COUPON_CODE와 같은 값) */
+const DEMO_COUPON_CODE = "WELCOME10";
 
 /** 로그인 후 돌아갈 주소. 다른 사이트로 보내는 주소(//evil.com 등)는 받지 않는다. */
 function safeRedirect(value: string | null): string {
@@ -111,7 +113,9 @@ export default function LoginPage() {
             둘러보기용 데모 계정: <strong>{DEMO_LOGIN_ID}</strong> / <strong>{DEMO_PASSWORD}</strong>
           </p>
           <p className="font-body text-body-sm text-ink-muted">
-            합격한 지원서가 있어 결제(테스트 결제, 실제 청구 없음)와 환불까지 해볼 수 있어요. 데이터는 서버가 다시 시작되면 처음 상태로 돌아가요.
+            합격한 지원서가 있어 결제(테스트 결제, 실제 청구 없음)와 환불까지 해볼 수 있어요. 결제 화면에서 쿠폰
+            코드 <strong className="text-ink">{DEMO_COUPON_CODE}</strong>(10% 할인)도 써 볼 수 있어요. 데이터는 서버가 다시
+            시작되면 처음 상태로 돌아가요.
           </p>
           <button
             type="button"

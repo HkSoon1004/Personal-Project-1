@@ -24,6 +24,9 @@ type CohortForm = {
   capacity: string;
   minCapacity: string;
   price: string;
+  /** 얼리버드는 선택. 가격과 마감일을 둘 다 비우면 얼리버드 없음 */
+  earlyBirdPrice: string;
+  earlyBirdEnd: string;
 };
 
 const EMPTY_FORM: CohortForm = {
@@ -36,6 +39,8 @@ const EMPTY_FORM: CohortForm = {
   capacity: "30",
   minCapacity: "10",
   price: "",
+  earlyBirdPrice: "",
+  earlyBirdEnd: "",
 };
 
 const toForm = (c: AdminCohort): CohortForm => ({
@@ -48,13 +53,15 @@ const toForm = (c: AdminCohort): CohortForm => ({
   capacity: String(c.capacity),
   minCapacity: String(c.minCapacity),
   price: String(c.price),
+  earlyBirdPrice: c.earlyBirdPrice === null ? "" : String(c.earlyBirdPrice),
+  earlyBirdEnd: c.earlyBirdEndAt ? c.earlyBirdEndAt.slice(0, 10) : "",
 });
 
 /** 빈 칸은 백엔드가 "입력해 주세요"로 알려 주도록 null로 보낸다. */
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value.replace(/,/g, "")));
 const orNull = (value: string) => (value === "" ? null : value);
 
-/** 모집은 시작일 00:00:00부터 마감일 23:59:59까지 (서울 시각) */
+/** 모집은 시작일 00:00:00부터 마감일 23:59:59까지, 얼리버드는 마감일 23:59:59까지 (서울 시각) */
 const toInput = (f: CohortForm) =>
   ({
     courseId: toNumber(f.courseId),
@@ -66,6 +73,8 @@ const toInput = (f: CohortForm) =>
     capacity: toNumber(f.capacity),
     minCapacity: toNumber(f.minCapacity),
     price: toNumber(f.price),
+    earlyBirdPrice: toNumber(f.earlyBirdPrice),
+    earlyBirdEndAt: f.earlyBirdEnd ? `${f.earlyBirdEnd}T23:59:59` : null,
   }) as CohortInput;
 
 /** "new"는 새 기수 등록, 기수 객체는 그 기수 수정 */
@@ -173,7 +182,14 @@ export default function AdminCohortsPage() {
                       {c.capacity} / {c.minCapacity}
                     </td>
                     <td className="px-md py-md font-body text-body-sm text-ink tabular-nums">{c.reservedCount}</td>
-                    <td className="px-md py-md font-body text-body-sm text-ink tabular-nums">{formatPrice(c.price)}</td>
+                    <td className="px-md py-md font-body text-body-sm text-ink tabular-nums">
+                      {formatPrice(c.price)}
+                      {c.earlyBirdPrice !== null && c.earlyBirdEndAt && (
+                        <span className="block font-caption text-caption text-ink-muted">
+                          얼리버드 {formatPrice(c.earlyBirdPrice)} · ~{formatDate(c.earlyBirdEndAt).slice(5)}
+                        </span>
+                      )}
+                    </td>
                     <td className={`px-md py-md font-caption text-caption ${c.status === "RECRUITING" ? "text-ink" : "text-ink-muted"}`}>
                       {COHORT_STATUS_LABEL[c.status]}
                     </td>
@@ -250,10 +266,10 @@ function CohortFormView({
     save.mutate({ cohortId, input: toInput(form) }, { onSuccess: onSaved });
   };
 
-  const numberInput = (key: "generation" | "capacity" | "minCapacity" | "price", id: string) => (
+  const numberInput = (key: "generation" | "capacity" | "minCapacity" | "price" | "earlyBirdPrice", id: string) => (
     <input id={id} type="number" min={0} value={form[key]} onChange={(e) => set(key, e.target.value)} className={`${inputClass} tabular-nums`} />
   );
-  const dateInput = (key: "recruitStart" | "recruitEnd" | "startDate" | "endDate", id: string) => (
+  const dateInput = (key: "recruitStart" | "recruitEnd" | "startDate" | "endDate" | "earlyBirdEnd", id: string) => (
     <input id={id} type="date" value={form[key]} onChange={(e) => set(key, e.target.value)} className={`${inputClass} tabular-nums`} />
   );
 
@@ -310,6 +326,17 @@ function CohortFormView({
         {numberInput("price", "cohort-price")}
       </Field>
       <p className="-mt-xs font-caption text-caption text-ink-muted">모든 기수는 {FUNDING_LABEL} 과정으로 운영돼요.</p>
+      <div className="grid grid-cols-2 gap-sm">
+        <Field id="cohort-early-bird-price" label="얼리버드 가격(원)">
+          {numberInput("earlyBirdPrice", "cohort-early-bird-price")}
+        </Field>
+        <Field id="cohort-early-bird-end" label="얼리버드 마감일">
+          {dateInput("earlyBirdEnd", "cohort-early-bird-end")}
+        </Field>
+      </div>
+      <p className="-mt-xs font-caption text-caption text-ink-muted">
+        선택 사항이에요. 마감일 23:59까지 결제를 시작하면 얼리버드 가격이 적용돼요. 없으면 두 칸 모두 비워 주세요.
+      </p>
 
       <FormMessage error={save.isError ? errorMessage(save.error) : null} success={save.isPending ? null : notice} />
 

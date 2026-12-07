@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import type { Cohort, CourseSummary } from "../api/courses";
+import CohortPrice from "../components/CohortPrice";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useCourses } from "../hooks/useCourses";
 import {
@@ -8,7 +9,6 @@ import {
   COHORT_STATUS_LABEL,
   ddayLabel,
   formatDate,
-  formatPrice,
   isCategory,
   representativeCohort,
 } from "../utils/course";
@@ -81,7 +81,7 @@ function CohortSummary({ cohort }: { cohort: Cohort }) {
       </div>
       <div className="flex items-center justify-between">
         <span className="font-caption text-caption text-ink-muted">수강료</span>
-        <span className="font-button text-button text-ink tabular-nums">{formatPrice(cohort.price)}</span>
+        <CohortPrice cohort={cohort} size="sm" />
       </div>
     </div>
   );

@@ -77,6 +77,11 @@ public class Request {
         return loginMember;
     }
 
+    /** 본문이 있는지. 본문이 선택인 요청(결제 준비)에서 쓴다. */
+    public boolean hasBody() {
+        return body.length > 0;
+    }
+
     /**
      * 요청 본문 JSON을 DTO(record)로 바꾼다.
      * DTO 생성자의 입력 검증에서 던진 BusinessException은 그대로 전달한다.

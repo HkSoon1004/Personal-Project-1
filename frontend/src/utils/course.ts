@@ -51,6 +51,15 @@ export function ddayLabel(cohort: Cohort): string | null {
   return days === 0 ? "D-DAY" : `D-${days}`;
 }
 
+/** 지금 얼리버드 기간이면 얼리버드 가격, 아니면 null. 마감 시각(서울) 정각부터는 정가다 (백엔드와 같은 규칙) */
+export function activeEarlyBirdPrice(cohort: Cohort): number | null {
+  if (cohort.earlyBirdPrice === null || !cohort.earlyBirdEndAt) return null;
+  return Date.now() < Date.parse(`${cohort.earlyBirdEndAt.slice(0, 19)}+09:00`) ? cohort.earlyBirdPrice : null;
+}
+
+/** 지금 결제를 시작하면 적용되는 수강료 (쿠폰 할인 전) */
+export const currentPrice = (cohort: Cohort) => activeEarlyBirdPrice(cohort) ?? cohort.price;
+
 /** 과정 카드·상세에서 먼저 보여 줄 기수: 모집중 → 모집예정 → 그 외(가장 최근 기수) */
 export function representativeCohort(cohorts: Cohort[]): Cohort | undefined {
   return (

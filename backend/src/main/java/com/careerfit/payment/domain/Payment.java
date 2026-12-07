@@ -31,13 +31,18 @@ public class Payment {
     private final LocalDateTime approvedAt;
     /** 실패·취소 사유 */
     private final String failReason;
+    /** 이 결제에 쓴 쿠폰 id. 쿠폰을 안 썼으면 null (FR-EXT-03) */
+    private final Long couponId;
+    /** 쿠폰 할인 금액 (원). amount는 이 할인을 뺀 금액이다 */
+    private final long couponDiscount;
     /** 결제 준비 시각 */
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
 
     private Payment(Long id, long applicationId, String orderId, String paymentKey, long amount, String method,
                     PaymentStatus status, LocalDateTime reservedUntil, LocalDateTime approvedAt, String failReason,
-                    LocalDateTime createdAt, LocalDateTime updatedAt) {
+                    LocalDateTime createdAt, LocalDateTime updatedAt,
+                    Long couponId, long couponDiscount) {
         this.id = id;
         this.applicationId = applicationId;
         this.orderId = orderId;
@@ -50,29 +55,37 @@ public class Payment {
         this.failReason = failReason;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.couponId = couponId;
+        this.couponDiscount = couponDiscount;
     }
 
     /** 결제 준비 (FR-PAY-02). 자리는 이미 선점한 뒤에 만든다. 선점은 지금부터 10분 동안 유지된다. */
     public static Payment ready(long applicationId, String orderId, long amount, LocalDateTime now) {
+        return ready(applicationId, orderId, amount, null, 0, now);
+    }
+
+    /** 결제 준비. 쿠폰을 쓰면 amount는 쿠폰 할인을 뺀 최종 금액이다. 쿠폰 사용 기록은 승인 직전에 남긴다. */
+    public static Payment ready(long applicationId, String orderId, long amount, Long couponId, long couponDiscount,
+                                LocalDateTime now) {
         if (amount <= 0) {
             throw new IllegalArgumentException("결제 금액은 0원보다 커야 합니다.");
         }
         return new Payment(null, applicationId, orderId, null, amount, null, PaymentStatus.READY,
-                now.plus(RESERVATION_PERIOD), null, null, now, now);
+                now.plus(RESERVATION_PERIOD), null, null, now, now, couponId, couponDiscount);
     }
 
     /** 승인 완료 (FR-PAY-05) */
     public Payment approve(String paymentKey, String method, LocalDateTime approvedAt, LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.DONE);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.DONE,
-                reservedUntil, approvedAt, null, createdAt, now);
+                reservedUntil, approvedAt, null, createdAt, now, couponId, couponDiscount);
     }
 
     /** 실패. 자리를 갖고 있던 결제(READY)이므로 호출한 쪽이 자리를 반환한다. */
     public Payment fail(String reason, LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.FAILED);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.FAILED,
-                reservedUntil, approvedAt, reason, createdAt, now);
+                reservedUntil, approvedAt, reason, createdAt, now, couponId, couponDiscount);
     }
 
     /**
@@ -82,21 +95,21 @@ public class Payment {
     public Payment cancel(String reason, LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.CANCELED);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.CANCELED,
-                reservedUntil, approvedAt, reason, createdAt, now);
+                reservedUntil, approvedAt, reason, createdAt, now, couponId, couponDiscount);
     }
 
     /** 승인된 결제의 부분 취소 (환불 정책에 따라 결제액의 일부만 돌려줄 때). 호출한 쪽이 자리를 반환한다. */
     public Payment partialCancel(String reason, LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.PARTIAL_CANCELED);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.PARTIAL_CANCELED,
-                reservedUntil, approvedAt, reason, createdAt, now);
+                reservedUntil, approvedAt, reason, createdAt, now, couponId, couponDiscount);
     }
 
     /** 선점 만료 (FR-PAY-08). 호출한 쪽이 자리를 반환한다. */
     public Payment expire(LocalDateTime now) {
         checkCanChangeTo(PaymentStatus.EXPIRED);
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, PaymentStatus.EXPIRED,
-                reservedUntil, approvedAt, failReason, createdAt, now);
+                reservedUntil, approvedAt, failReason, createdAt, now, couponId, couponDiscount);
     }
 
     /** 선점 시간이 끝났는지. 만료 시각 정각부터 끝난 것으로 본다. */
@@ -113,7 +126,7 @@ public class Payment {
     /** 저장소가 id를 붙여 돌려줄 때 쓴다. */
     public Payment withId(long id) {
         return new Payment(id, applicationId, orderId, paymentKey, amount, method, status, reservedUntil,
-                approvedAt, failReason, createdAt, updatedAt);
+                approvedAt, failReason, createdAt, updatedAt, couponId, couponDiscount);
     }
 
     public Long getId() {
@@ -154,6 +167,14 @@ public class Payment {
 
     public String getFailReason() {
         return failReason;
+    }
+
+    public Long getCouponId() {
+        return couponId;
+    }
+
+    public long getCouponDiscount() {
+        return couponDiscount;
     }
 
     public LocalDateTime getCreatedAt() {

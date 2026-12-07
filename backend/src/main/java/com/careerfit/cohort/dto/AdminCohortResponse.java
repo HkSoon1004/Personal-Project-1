@@ -26,7 +26,9 @@ public record AdminCohortResponse(
         int minCapacity,
         int reservedCount,
         int remainingSeats,
-        long price
+        long price,
+        Long earlyBirdPrice,
+        LocalDateTime earlyBirdEndAt
 ) {
 
     public static AdminCohortResponse of(Cohort cohort, String courseTitle) {
@@ -46,7 +48,9 @@ public record AdminCohortResponse(
                 cohort.getMinCapacity(),
                 cohort.getReservedCount(),
                 cohort.remainingSeats(),
-                cohort.getPrice()
+                cohort.getPrice(),
+                cohort.getEarlyBirdPrice(),
+                cohort.getEarlyBirdEndAt()
         );
     }
 }

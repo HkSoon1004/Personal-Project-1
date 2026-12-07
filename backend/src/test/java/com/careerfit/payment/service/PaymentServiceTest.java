@@ -10,6 +10,8 @@ import com.careerfit.application.repository.InMemoryApplicationRepository;
 import com.careerfit.cohort.domain.Cohort;
 import com.careerfit.cohort.domain.CohortStatus;
 import com.careerfit.cohort.repository.InMemoryCohortRepository;
+import com.careerfit.coupon.repository.InMemoryCouponRepository;
+import com.careerfit.coupon.service.CouponService;
 import com.careerfit.course.domain.Course;
 import com.careerfit.course.domain.CourseCategory;
 import com.careerfit.course.repository.InMemoryCourseRepository;
@@ -54,6 +56,7 @@ class PaymentServiceTest {
     private final InMemoryCohortRepository cohorts = new InMemoryCohortRepository();
     private final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
     private final FakePaymentGateway gateway = new FakePaymentGateway();
+    private final InMemoryCouponRepository coupons = new InMemoryCouponRepository();
     private InMemoryApplicationRepository applications = new InMemoryApplicationRepository();
     private PaymentService service;
     private long courseId;
@@ -67,7 +70,7 @@ class PaymentServiceTest {
 
     private PaymentService newService() {
         return new PaymentService(payments, applications, cohorts, courses, new InMemoryMemberRepository(), gateway,
-                new PaymentNotifier(new LoggingMailer()), new KeyedLocks(), clock);
+                new PaymentNotifier(new LoggingMailer()), new CouponService(coupons, clock), new KeyedLocks(), clock);
     }
 
     private long cohort(int capacity) {

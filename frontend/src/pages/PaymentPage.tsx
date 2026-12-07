@@ -1,18 +1,20 @@
 import { ANONYMOUS, loadTossPayments, type TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Application } from "../api/applications";
-import { ApiError } from "../api/client";
+import { ApiError, errorMessage } from "../api/client";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useApplication } from "../hooks/useApplications";
 import { useAuth } from "../hooks/useAuth";
-import { rememberPayingApplication, usePreparePayment } from "../hooks/usePayments";
+import { paymentQuoteQuery, rememberPayingApplication, usePaymentQuote, usePreparePayment } from "../hooks/usePayments";
 import { seoulTimeToMillis } from "../utils/application";
-import { formatDate, formatPrice } from "../utils/course";
+import { currentPrice, formatDate, formatDateTime, formatPrice } from "../utils/course";
 import NotFoundPage from "./NotFoundPage";
 
 // U-08 결제. 원본 시안: docs/design/stitch/u_08_applications_id_pay/code.html
 // 토스페이먼츠 결제위젯(주문서형)으로 결제 수단 선택 UI를 이 화면 안에 그린다.
+// 금액은 서버의 미리 보기(payment-quote)로 보여 준다: 정가 → 얼리버드 → 쿠폰 (FR-EXT-02, 03).
 // "결제하기"를 누르면 ① 서버에 결제 준비(자리 10분 선점) → ② 토스 결제창 → ③ /payments/success 또는 /payments/fail 로 이동한다.
 
 /** 토스 클라이언트 키 (frontend/.env의 VITE_TOSS_CLIENT_KEY). 공개돼도 되는 키다. */
@@ -78,8 +80,12 @@ function PageFrame({ children }: { children: ReactNode }) {
 
 function PaymentForm({ application }: { application: Application }) {
   const { course, cohort } = application;
-  const price = cohort.price;
   const { member } = useAuth();
+  // 적용한 쿠폰 코드. 서버가 쓸 수 있다고 확인한 코드만 들어간다.
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const quote = usePaymentQuote(application.id, couponCode);
+  // 미리 보기를 받기 전에는 화면에서 계산한 값(얼리버드 포함, 쿠폰 전)을 잠깐 보여 준다.
+  const price = quote.data?.amount ?? currentPrice(cohort);
   const { widgets, widgetError } = useTossWidgets(price);
   const prepare = usePreparePayment();
   const [agreed, setAgreed] = useState(false);
@@ -92,7 +98,7 @@ function PaymentForm({ application }: { application: Application }) {
     setRequesting(true);
     try {
       // ① 서버가 주문 번호와 금액을 정하고 자리를 잡는다. 금액은 화면 값이 아니라 서버 값을 쓴다.
-      const ready = await prepare.mutateAsync(application.id);
+      const ready = await prepare.mutateAsync({ applicationId: application.id, couponCode });
       if (ready.amount !== price) {
         await widgets.setAmount({ currency: "KRW", value: ready.amount });
       }
@@ -113,7 +119,8 @@ function PaymentForm({ application }: { application: Application }) {
     }
   };
 
-  const canPay = widgets !== null && agreed && !requesting;
+  // 금액 미리 보기를 받은 뒤에만 결제할 수 있다 (화면 금액과 결제 금액이 어긋나지 않게).
+  const canPay = widgets !== null && agreed && !requesting && quote.isSuccess;
 
   return (
     <PageFrame>
@@ -131,7 +138,15 @@ function PaymentForm({ application }: { application: Application }) {
             </p>
           </section>
 
-          {/* 2. 결제 수단: 토스 결제위젯이 이 자리에 그려진다. */}
+          {/* 2. 쿠폰 */}
+          <CouponSection
+            applicationId={application.id}
+            appliedCode={couponCode}
+            appliedName={quote.data?.couponName ?? null}
+            onApply={setCouponCode}
+          />
+
+          {/* 3. 결제 수단: 토스 결제위젯이 이 자리에 그려진다. */}
           <section className="bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-sm">
             <span className="font-caption text-caption text-ink-muted">결제 수단</span>
             {widgetError ? (
@@ -146,7 +161,7 @@ function PaymentForm({ application }: { application: Application }) {
             </p>
           </section>
 
-          {/* 3. 환불 규정 */}
+          {/* 4. 환불 규정 */}
           <section className="bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-md">
             <span className="font-caption text-caption text-ink-muted">환불 규정</span>
             <p className="font-body text-body-sm text-ink-muted">
@@ -164,23 +179,41 @@ function PaymentForm({ application }: { application: Application }) {
           </section>
         </div>
 
-        {/* 4. 결제 금액 요약 */}
+        {/* 5. 결제 금액 요약 */}
         <aside className="lg:col-span-5 bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-lg">
           <h2 className="font-card text-card-title text-ink">결제 금액</h2>
           <div className="flex flex-col gap-sm pb-md border-b border-hairline-soft">
             <div className="flex items-center justify-between">
               <span className="font-body text-body-sm text-ink-muted">수강료</span>
-              <span className="font-body text-body text-ink tabular-nums">{formatPrice(price)}</span>
+              <span className="font-body text-body text-ink tabular-nums">{formatPrice(quote.data?.regularPrice ?? cohort.price)}</span>
             </div>
+            {quote.data && quote.data.earlyBirdDiscount > 0 && (
+              <div className="flex items-center justify-between gap-sm">
+                <span className="font-body text-body-sm text-ink-muted">
+                  얼리버드 할인
+                  {quote.data.earlyBirdEndAt && (
+                    <span className="block font-caption text-caption text-ink-tertiary tabular-nums">
+                      {formatDateTime(quote.data.earlyBirdEndAt)}까지
+                    </span>
+                  )}
+                </span>
+                <span className="font-body text-body text-ink tabular-nums">-{formatPrice(quote.data.earlyBirdDiscount)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
-              <span className="font-body text-body-sm text-ink-muted">할인</span>
-              <span className="font-body text-body text-ink tabular-nums">-0원</span>
+              <span className="font-body text-body-sm text-ink-muted">쿠폰 할인</span>
+              <span className="font-body text-body text-ink tabular-nums">-{formatPrice(quote.data?.couponDiscount ?? 0)}</span>
             </div>
           </div>
           <div className="flex items-baseline justify-between">
             <span className="font-button text-button text-ink">최종 결제 금액</span>
             <span className="font-headline text-headline text-ink tabular-nums shrink-0 whitespace-nowrap">{formatPrice(price)}</span>
           </div>
+          {quote.isError && (
+            <p role="alert" className="font-caption text-caption text-semantic-error">
+              결제 금액을 불러오지 못했어요. {errorMessage(quote.error)}
+            </p>
+          )}
           <button
             type="button"
             onClick={handlePay}
@@ -203,7 +236,7 @@ function PaymentForm({ application }: { application: Application }) {
  * 토스 결제위젯을 불러와 #payment-method, #agreement 자리에 그린다.
  *
  * 개발 모드(StrictMode)에서는 화면이 두 번 그려지는데, 위젯을 두 번 그리면 같은 자리에 겹쳐 그려진다.
- * 그래서 ref로 한 번만 실행되게 막는다. (금액은 이 화면에서 바뀌지 않는다)
+ * 그래서 ref로 한 번만 실행되게 막는다. 금액(쿠폰 적용 등)이 바뀌면 그려 둔 위젯의 금액만 바꾼다.
  */
 function useTossWidgets(amount: number) {
   const [widgets, setWidgets] = useState<TossPaymentsWidgets | null>(null);
@@ -233,9 +266,99 @@ function useTossWidgets(amount: number) {
         setWidgetError("결제 수단을 불러오지 못했어요. 새로고침해 주세요.");
       }
     })();
-  }, [amount]);
+    // 위젯은 처음 금액으로 한 번만 그린다. 이후 금액 변경은 아래 effect가 맡는다.
+  }, []);
+
+  useEffect(() => {
+    if (!widgets) return;
+    widgets.setAmount({ currency: "KRW", value: amount }).catch((error) => {
+      console.error("결제 금액을 바꾸지 못함", error);
+    });
+  }, [widgets, amount]);
 
   return { widgets, widgetError };
+}
+
+/**
+ * 쿠폰 코드 입력 (FR-EXT-03). "적용"을 누르면 서버의 금액 미리 보기로 쓸 수 있는 쿠폰인지 확인하고,
+ * 쓸 수 있으면 그 코드를 결제에 넘긴다. 쿠폰은 결제 승인 때 사용 처리된다.
+ */
+function CouponSection({
+  applicationId,
+  appliedCode,
+  appliedName,
+  onApply,
+}: {
+  applicationId: number;
+  appliedCode: string | null;
+  appliedName: string | null;
+  onApply: (code: string | null) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [input, setInput] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const apply = async (event: FormEvent) => {
+    event.preventDefault();
+    const code = input.trim().toUpperCase();
+    if (!code) {
+      setError("쿠폰 코드를 입력해 주세요.");
+      return;
+    }
+    setChecking(true);
+    setError(null);
+    try {
+      await queryClient.fetchQuery(paymentQuoteQuery(applicationId, code));
+      onApply(code);
+      setInput("");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <section className="bg-surface-1 border border-hairline rounded-xl p-lg flex flex-col gap-sm">
+      <span className="font-caption text-caption text-ink-muted">쿠폰</span>
+      {appliedCode ? (
+        <div className="flex items-center justify-between gap-sm">
+          <p className="font-body text-body-sm text-ink">
+            <span className="font-button text-button">{appliedCode}</span>
+            {appliedName && <span className="text-ink-muted"> · {appliedName}</span>}
+          </p>
+          <button
+            type="button"
+            onClick={() => onApply(null)}
+            className="font-caption text-caption text-ink-muted underline hover:text-ink whitespace-nowrap"
+          >
+            적용 취소
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={apply} className="flex gap-sm" noValidate>
+          <input
+            aria-label="쿠폰 코드"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="쿠폰 코드 입력"
+            maxLength={20}
+            className="flex-1 min-w-0 bg-canvas border border-hairline rounded-md px-sm py-xs min-h-10 font-body text-body-sm text-ink uppercase placeholder:normal-case placeholder:text-ink-tertiary focus:border-ink focus:ring-0"
+          />
+          <button
+            type="submit"
+            disabled={checking}
+            className="inline-flex items-center justify-center border border-hairline text-ink font-button text-button px-md py-xs min-h-10 rounded-md hover:bg-surface-2 disabled:opacity-60"
+          >
+            {checking ? "확인 중…" : "적용"}
+          </button>
+        </form>
+      )}
+      {error && <p role="alert" className="font-caption text-caption text-semantic-error">{error}</p>}
+      <p className="font-caption text-caption text-ink-tertiary">쿠폰은 한 사람이 한 번만 쓸 수 있어요.</p>
+    </section>
+  );
 }
 
 /** 결제 요청 중 오류 문구. 사용자가 결제창을 닫은 경우는 오류로 보지 않는다. */

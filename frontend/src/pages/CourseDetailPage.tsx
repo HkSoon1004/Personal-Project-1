@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { Application } from "../api/applications";
 import { ApiError } from "../api/client";
 import type { Cohort, CourseDetail as Course } from "../api/courses";
+import CohortPrice from "../components/CohortPrice";
 import FaqList, { type Faq } from "../components/FaqList";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import { useMyApplications } from "../hooks/useApplications";
@@ -15,7 +16,6 @@ import {
   FUNDING_LABEL,
   ddayLabel,
   formatDate,
-  formatPrice,
   representativeCohort,
 } from "../utils/course";
 import NotFoundPage from "./NotFoundPage";
@@ -253,7 +253,7 @@ function CohortPanel({ cohorts, cohort, myApplication, onSelect }: CohortPanelPr
 
       <div className="flex items-baseline justify-between">
         <span className="font-body text-body-sm text-ink-muted">수강료</span>
-        <span className="font-headline text-headline text-ink tabular-nums">{formatPrice(cohort.price)}</span>
+        <CohortPrice cohort={cohort} size="lg" />
       </div>
 
       {myApplication ? (
